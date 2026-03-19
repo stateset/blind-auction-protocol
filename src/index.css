@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+:root {
+  --navy: #0a1628;
+  --navy-light: #162240;
+  --paper: #faf8f5;
+  --cream: #f5f1eb;
+  --blue: #2563eb;
+  --gold: #c9a84c;
+  --gold-dark: #a88a32;
+  --green: #16a34a;
+  --red: #dc2626;
+  --text: #1a1a2e;
+  --text-2: #4a4a6a;
+  --text-3: #7a7a9a;
+  --rule: rgba(10,22,40,0.1);
+  --fd: 'Playfair Display', Georgia, serif;
+  --fb: 'DM Sans', system-ui, sans-serif;
+  --fm: 'JetBrains Mono', monospace;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:16px; -webkit-font-smoothing:antialiased; }
+body { font-family:var(--fb); background:var(--paper); color:var(--text); line-height:1.6; min-height:100vh; }
+::selection { background:var(--gold); color:var(--navy); }
+#root { max-width:1000px; margin:0 auto; padding:2rem clamp(1rem,3vw,3rem); }

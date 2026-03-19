@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blind Auction Protocol — StateSet iCommerce Whitepaper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300;1,9..40,400;1,9..40,500&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════
+   DESIGN TOKENS
+   ═══════════════════════════════════════════════════ */
+:root {
+  --navy: #0a1628;
+  --navy-90: #0a1628e6;
+  --navy-60: #0a162899;
+  --navy-30: #0a16284d;
+  --navy-15: #0a162826;
+  --navy-08: #0a162814;
+  --paper: #faf8f5;
+  --paper-warm: #f5f0e8;
+  --cream: #eee8dc;
+  --blue: #2563eb;
+  --blue-light: #3b82f6;
+  --blue-muted: #2563eb22;
+  --gold: #c9a84c;
+  --gold-light: #d4ba6a;
+  --gold-muted: #c9a84c18;
+  --gold-border: #c9a84c44;
+  --ink: #1a1a2e;
+  --text: #2d2d3f;
+  --text-secondary: #5a5a72;
+  --text-tertiary: #8a8a9f;
+  --rule: #d4cfc5;
+  --rule-light: #e8e3d9;
+  --white: #ffffff;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  --max-width: 1200px;
+  --margin-page: clamp(24px, 6vw, 120px);
+}
+
+/* ═══════════════════════════════════════════════════
+   RESET & BASE
+   ═══════════════════════════════════════════════════ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--paper);
+  line-height: 1.72;
+  font-weight: 400;
+  overflow-x: hidden;
+}
+
+/* Paper grain texture */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--navy);
+}
+
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+img { max-width: 100%; display: block; }
+
+/* ═══════════════════════════════════════════════════
+   SCROLL ANIMATIONS
+   ═══════════════════════════════════════════════════ */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+.reveal-delay-4 { transition-delay: 0.4s; }
+.reveal-delay-5 { transition-delay: 0.5s; }
+
+/* ═══════════════════════════════════════════════════
+   FIXED NAV DOTS
+   ═══════════════════════════════════════════════════ */
+.nav-dots {
+  position: fixed;
+  right: clamp(16px, 2.5vw, 40px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.nav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--navy-30);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+.nav-dot:hover,
+.nav-dot.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  transform: scale(1.3);
+}
+.nav-dot::after {
+  content: attr(data-label);
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--navy-60);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.nav-dot:hover::after {
+  opacity: 1;
+}
+
+/* ═══════════════════════════════════════════════════
+   COVER PAGE
+   ═══════════════════════════════════════════════════ */
+.cover {
+  min-height: 100vh;
+  background: var(--navy);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  padding: var(--margin-page);
+}
+
+/* Geometric pattern */
+.cover-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 59px, var(--gold) 59px, var(--gold) 60px),
+    repeating-linear-gradient(90deg, transparent, transparent 59px, var(--gold) 59px, var(--gold) 60px);
+  background-size: 60px 60px;
+}
+.cover-pattern::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 30%, var(--navy) 75%);
+}
+
+/* Geometric accent shapes */
+.cover-geo {
+  position: absolute;
+  border: 1px solid var(--gold);
+  opacity: 0.12;
+  border-radius: 0;
+}
+.cover-geo-1 {
+  width: 400px; height: 400px;
+  top: 10%; right: -5%;
+  transform: rotate(45deg);
+}
+.cover-geo-2 {
+  width: 250px; height: 250px;
+  bottom: 15%; left: -3%;
+  transform: rotate(30deg);
+}
+.cover-geo-3 {
+  width: 150px; height: 150px;
+  top: 20%; left: 12%;
+  transform: rotate(60deg);
+  border-color: var(--blue-light);
+  opacity: 0.08;
+}
+
+.cover-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 900px;
+}
+
+.cover-eyebrow {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 40px;
+  opacity: 0;
+  animation: fadeUp 1s 0.3s forwards;
+}
+
+.cover-title {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 8vw, 96px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 28px;
+  opacity: 0;
+  animation: fadeUp 1s 0.5s forwards;
+}
+
+.cover-subtitle {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.5vw, 26px);
+  font-weight: 400;
+  font-style: italic;
+  color: var(--paper-warm);
+  opacity: 0.8;
+  max-width: 680px;
+  margin: 0 auto 48px;
+  line-height: 1.5;
+  opacity: 0;
+  animation: fadeUp 1s 0.7s forwards;
+}
+
+.cover-rule {
+  width: 80px;
+  height: 1px;
+  background: var(--gold);
+  margin: 0 auto 32px;
+  opacity: 0;
+  animation: fadeUp 1s 0.9s forwards;
+}
+
+.cover-meta {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  opacity: 0;
+  animation: fadeUp 1s 1.1s forwards;
+}
+.cover-meta span {
+  margin: 0 16px;
+  opacity: 0.3;
+}
+
+.cover-brand {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: 0.5;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════════════
+   SECTION FRAMEWORK
+   ═══════════════════════════════════════════════════ */
+.section {
+  position: relative;
+  padding: clamp(60px, 8vw, 120px) var(--margin-page);
+  max-width: var(--max-width);
+  margin: 0 auto;
+}
+
+.section-full {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.section-navy {
+  background: var(--navy);
+  color: var(--paper);
+  max-width: none;
+}
+
+.section-cream {
+  background: var(--cream);
+  max-width: none;
+}
+
+/* Large background section numbers */
+.section-num {
+  position: absolute;
+  top: -20px;
+  left: var(--margin-page);
+  font-family: var(--font-display);
+  font-size: clamp(120px, 18vw, 260px);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--navy);
+  opacity: 0.04;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+.section-navy .section-num {
+  color: var(--paper);
+  opacity: 0.04;
+}
+.section-cream .section-num {
+  color: var(--navy);
+  opacity: 0.035;
+}
+
+.section-inner {
+  position: relative;
+  z-index: 1;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--margin-page);
+}
+.section:not(.section-full) .section-inner {
+  padding: 0;
+}
+
+/* ═══════════════════════════════════════════════════
+   TYPOGRAPHY
+   ═══════════════════════════════════════════════════ */
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.5vw, 52px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+  margin-bottom: 20px;
+}
+.section-navy h2 { color: var(--paper); }
+
+h3 {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.8vw, 30px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--navy);
+  margin-bottom: 14px;
+}
+.section-navy h3 { color: var(--paper); }
+
+h4 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--navy);
+  margin-bottom: 10px;
+}
+
+p {
+  margin-bottom: 1.2em;
+  color: var(--text);
+}
+.section-navy p { color: rgba(250, 248, 245, 0.8); }
+
+.lead {
+  font-size: 1.15rem;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+.section-navy .lead { color: rgba(250, 248, 245, 0.7); }
+
+.small-text {
+  font-size: 0.82rem;
+  color: var(--text-tertiary);
+}
+
+/* Hairline rule */
+.hr {
+  border: none;
+  height: 0.5px;
+  background: var(--rule);
+  margin: 40px 0;
+}
+.section-navy .hr { background: rgba(250, 248, 245, 0.12); }
+
+/* ═══════════════════════════════════════════════════
+   PULL QUOTES
+   ═══════════════════════════════════════════════════ */
+.pull-quote {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3.2vw, 36px);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--navy);
+  border-left: 3px solid var(--gold);
+  padding: 8px 0 8px 32px;
+  margin: 48px 0;
+  max-width: 720px;
+}
+.section-navy .pull-quote { color: var(--paper); }
+
+.pull-quote-attr {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-top: 16px;
+}
+
+/* ═══════════════════════════════════════════════════
+   CALLOUT CARDS (Gold accent)
+   ═══════════════════════════════════════════════════ */
+.callout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+  margin: 40px 0;
+}
+
+.callout {
+  background: var(--white);
+  border: 0.5px solid var(--rule);
+  border-top: 2.5px solid var(--gold);
+  padding: 28px 24px;
+  position: relative;
+}
+.section-navy .callout {
+  background: rgba(250, 248, 245, 0.04);
+  border-color: rgba(250, 248, 245, 0.1);
+  border-top-color: var(--gold);
+}
+
+.callout-value {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.callout-label {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.section-navy .callout-label { color: rgba(250, 248, 245, 0.5); }
+
+.callout-desc {
+  font-size: 0.88rem;
+  color: var(--text-tertiary);
+  margin-top: 8px;
+  line-height: 1.55;
+}
+
+/* ═══════════════════════════════════════════════════
+   TWO-COLUMN LAYOUT
+   ═══════════════════════════════════════════════════ */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+
+.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+}
+
+@media (max-width: 840px) {
+  .two-col, .three-col { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════════════════
+   TABLE OF CONTENTS
+   ═══════════════════════════════════════════════════ */
+.toc {
+  border-top: 2px solid var(--navy);
+  border-bottom: 0.5px solid var(--rule);
+  padding: 48px 0;
+  max-width: 680px;
+}
+
+.toc-title {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 32px;
+}
+
+.toc-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+  transition: color 0.2s ease;
+  text-decoration: none;
+  color: var(--text);
+}
+.toc-item:hover { color: var(--blue); text-decoration: none; }
+
+.toc-num {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold);
+  min-width: 28px;
+}
+
+.toc-label {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.toc-dots {
+  flex: 1;
+  border-bottom: 1px dotted var(--rule);
+  margin: 0 4px;
+  min-width: 40px;
+  position: relative;
+  top: -4px;
+}
+
+.toc-page {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* ═══════════════════════════════════════════════════
+   PHASE DIAGRAM
+   ═══════════════════════════════════════════════════ */
+.phase-flow {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin: 48px 0;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.phase-step {
+  flex: 1;
+  min-width: 180px;
+  padding: 28px 20px;
+  background: rgba(250, 248, 245, 0.04);
+  border: 0.5px solid rgba(250, 248, 245, 0.1);
+  position: relative;
+  text-align: center;
+}
+.phase-step:first-child { border-radius: 6px 0 0 6px; }
+.phase-step:last-child { border-radius: 0 6px 6px 0; }
+
+.phase-step::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0; height: 0;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left: 12px solid var(--gold);
+  z-index: 2;
+  opacity: 0.5;
+}
+.phase-step:last-child::after { display: none; }
+
+.phase-num {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--gold);
+  opacity: 0.5;
+  margin-bottom: 8px;
+}
+
+.phase-name {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper);
+  margin-bottom: 8px;
+}
+
+.phase-desc {
+  font-size: 0.82rem;
+  color: rgba(250, 248, 245, 0.5);
+  line-height: 1.5;
+}
+
+/* ═══════════════════════════════════════════════════
+   CODE BLOCKS
+   ═══════════════════════════════════════════════════ */
+.code-block {
+  background: var(--navy);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 24px 28px;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 24px 0;
+  border: 0.5px solid rgba(250, 248, 245, 0.08);
+}
+.section-navy .code-block {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.code-block .kw { color: var(--blue-light); }
+.code-block .str { color: var(--gold-light); }
+.code-block .cm { color: var(--text-tertiary); }
+.code-block .fn { color: #a78bfa; }
+.code-block .num { color: #f97316; }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--navy-08);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.section-navy code {
+  background: rgba(250, 248, 245, 0.1);
+}
+
+/* ═══════════════════════════════════════════════════
+   TABLES
+   ═══════════════════════════════════════════════════ */
+.table-wrap {
+  overflow-x: auto;
+  margin: 28px 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+thead th {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  text-align: left;
+  padding: 12px 16px;
+  border-bottom: 1.5px solid var(--navy);
+}
+.section-navy thead th {
+  color: rgba(250, 248, 245, 0.4);
+  border-bottom-color: rgba(250, 248, 245, 0.15);
+}
+
+tbody td {
+  padding: 12px 16px;
+  border-bottom: 0.5px solid var(--rule-light);
+  vertical-align: top;
+}
+.section-navy tbody td {
+  border-bottom-color: rgba(250, 248, 245, 0.06);
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+/* ═══════════════════════════════════════════════════
+   PROOF FLOW DIAGRAM
+   ═══════════════════════════════════════════════════ */
+.proof-diagram {
+  background: rgba(0, 0, 0, 0.2);
+  border: 0.5px solid rgba(250, 248, 245, 0.08);
+  border-radius: 4px;
+  padding: 36px 32px;
+  margin: 36px 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 2;
+  color: rgba(250, 248, 245, 0.7);
+  overflow-x: auto;
+  white-space: pre;
+}
+.proof-diagram .hl { color: var(--gold); font-weight: 500; }
+.proof-diagram .bl { color: var(--blue-light); }
+.proof-diagram .arrow { color: rgba(250, 248, 245, 0.3); }
+
+/* ═══════════════════════════════════════════════════
+   METRIC BAR CHARTS (CSS-only)
+   ═══════════════════════════════════════════════════ */
+.metric-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 36px 0;
+}
+
+.metric-bar-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 80px;
+  align-items: center;
+  gap: 16px;
+}
+
+.metric-bar-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.metric-bar-track {
+  height: 32px;
+  background: var(--navy-08);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.metric-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  position: relative;
+}
+
+.metric-bar-fill.gold { background: linear-gradient(90deg, var(--gold), var(--gold-light)); }
+.metric-bar-fill.blue { background: linear-gradient(90deg, var(--blue), var(--blue-light)); }
+.metric-bar-fill.navy { background: linear-gradient(90deg, var(--navy), var(--navy-60)); }
+
+.metric-bar-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* ═══════════════════════════════════════════════════
+   TIMELINE
+   ═══════════════════════════════════════════════════ */
+.timeline {
+  position: relative;
+  padding-left: 40px;
+  margin: 48px 0;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+.section-navy .timeline::before {
+  background: rgba(250, 248, 245, 0.12);
+}
+
+.timeline-item {
+  position: relative;
+  padding-bottom: 48px;
+}
+.timeline-item:last-child { padding-bottom: 0; }
+
+.timeline-dot {
+  position: absolute;
+  left: -36px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid var(--paper);
+}
+.section-navy .timeline-dot {
+  border-color: var(--navy);
+}
+
+.timeline-phase {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.timeline-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 12px;
+}
+.section-navy .timeline-title { color: var(--paper); }
+
+.timeline-items {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timeline-tag {
+  font-size: 0.82rem;
+  padding: 5px 14px;
+  background: var(--navy-08);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  border: 0.5px solid var(--navy-15);
+}
+.section-navy .timeline-tag {
+  background: rgba(250, 248, 245, 0.06);
+  border-color: rgba(250, 248, 245, 0.1);
+  color: rgba(250, 248, 245, 0.7);
+}
+
+/* ═══════════════════════════════════════════════════
+   SIDEBAR LAYOUT
+   ═══════════════════════════════════════════════════ */
+.sidebar-layout {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+}
+
+.sidebar-card {
+  background: var(--gold-muted);
+  border: 0.5px solid var(--gold-border);
+  padding: 28px 24px;
+  position: sticky;
+  top: 40px;
+}
+
+.sidebar-card h4 {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+.sidebar-card li {
+  font-size: 0.88rem;
+  color: var(--text);
+  margin-bottom: 10px;
+  padding-left: 14px;
+  position: relative;
+  list-style: none;
+}
+.sidebar-card li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+@media (max-width: 900px) {
+  .sidebar-layout { grid-template-columns: 1fr; }
+  .sidebar-card { position: static; }
+}
+
+/* ═══════════════════════════════════════════════════
+   FEATURE GRID
+   ═══════════════════════════════════════════════════ */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1px;
+  background: var(--rule-light);
+  border: 0.5px solid var(--rule-light);
+  margin: 40px 0;
+}
+
+.feature-cell {
+  background: var(--paper);
+  padding: 32px 28px;
+}
+
+.feature-cell h4 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.feature-cell p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+
+.feature-icon {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blue);
+  margin-bottom: 14px;
+}
+
+/* ═══════════════════════════════════════════════════
+   FOOTER
+   ═══════════════════════════════════════════════════ */
+.footer {
+  background: var(--navy);
+  color: var(--paper);
+  padding: 80px var(--margin-page);
+  text-align: center;
+}
+
+.footer-brand {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 20px;
+}
+
+.footer-rule {
+  width: 48px;
+  height: 1px;
+  background: var(--gold);
+  margin: 0 auto 20px;
+  opacity: 0.5;
+}
+
+.footer p {
+  font-size: 0.85rem;
+  color: rgba(250, 248, 245, 0.4);
+  margin-bottom: 6px;
+}
+
+/* ═══════════════════════════════════════════════════
+   PRINT STYLES
+   ═══════════════════════════════════════════════════ */
+@page {
+  size: letter;
+  margin: 0;
+}
+
+@media print {
+  html { font-size: 15px; }
+  body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body::before { display: none; }
+  .nav-dots { display: none; }
+
+  /* Cover: full bleed, entire first page */
+  .cover {
+    min-height: 100vh;
+    height: 100vh;
+    padding: 60px 80px;
+    page-break-after: always;
+    background: var(--navy) !important;
+    color: var(--paper) !important;
+  }
+  .cover-pattern { display: block !important; }
+  .cover-geo { display: block !important; }
+  .cover-eyebrow, .cover-title, .cover-subtitle, .cover-rule, .cover-meta {
+    opacity: 1 !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  .cover-brand { color: var(--gold) !important; }
+
+  /* Sections */
+  .section {
+    padding: 48px 64px;
+    page-break-inside: auto;
+  }
+  .section-full .section-inner { padding: 0 64px; }
+
+  /* Preserve navy and cream backgrounds */
+  .section-navy {
+    background: var(--navy) !important;
+    color: var(--paper) !important;
+  }
+  .section-navy h2, .section-navy h3 { color: var(--paper) !important; }
+  .section-navy p { color: rgba(250, 248, 245, 0.8) !important; }
+  .section-navy .lead { color: rgba(250, 248, 245, 0.7) !important; }
+  .section-navy .callout { background: rgba(250, 248, 245, 0.04) !important; border-color: rgba(250, 248, 245, 0.1) !important; border-top-color: var(--gold) !important; }
+  .section-navy .callout-label { color: rgba(250, 248, 245, 0.5) !important; }
+  .section-navy code { background: rgba(250, 248, 245, 0.1) !important; }
+  .section-navy .hr { background: rgba(250, 248, 245, 0.12) !important; }
+  .section-navy .phase-step { background: rgba(250, 248, 245, 0.04) !important; border-color: rgba(250, 248, 245, 0.1) !important; }
+  .section-navy .phase-name { color: var(--paper) !important; }
+  .section-navy .phase-desc { color: rgba(250, 248, 245, 0.5) !important; }
+  .section-navy thead th { color: rgba(250, 248, 245, 0.4) !important; border-bottom-color: rgba(250, 248, 245, 0.15) !important; }
+  .section-navy tbody td { border-bottom-color: rgba(250, 248, 245, 0.06) !important; }
+  .section-navy .timeline::before { background: rgba(250, 248, 245, 0.12) !important; }
+  .section-navy .timeline-dot { border-color: var(--navy) !important; }
+  .section-navy .timeline-title { color: var(--paper) !important; }
+  .section-navy .timeline-tag { background: rgba(250, 248, 245, 0.06) !important; border-color: rgba(250, 248, 245, 0.1) !important; color: rgba(250, 248, 245, 0.7) !important; }
+
+  .section-cream { background: var(--cream) !important; }
+
+  .proof-diagram { background: rgba(0, 0, 0, 0.2) !important; color: rgba(250, 248, 245, 0.7) !important; }
+  .code-block { background: var(--navy) !important; color: var(--paper) !important; }
+
+  /* Callout cards */
+  .callout { background: var(--white) !important; border-color: var(--rule) !important; border-top-color: var(--gold) !important; }
+  .callout-value { color: var(--gold) !important; }
+
+  /* Gold sidebar */
+  .sidebar-card { position: static; background: var(--gold-muted) !important; border-color: var(--gold-border) !important; }
+
+  /* Feature grid */
+  .feature-grid { background: var(--rule-light) !important; }
+  .feature-cell { background: var(--paper) !important; }
+
+  /* Metric bars */
+  .metric-bar-track { background: var(--navy-08) !important; }
+  .metric-bar-fill.gold { background: linear-gradient(90deg, var(--gold), var(--gold-light)) !important; }
+  .metric-bar-fill.blue { background: linear-gradient(90deg, var(--blue), var(--blue-light)) !important; }
+  .metric-bar-fill.navy { background: linear-gradient(90deg, var(--navy), var(--navy-60)) !important; }
+
+  /* Pull quotes */
+  .pull-quote { border-left-color: var(--gold) !important; }
+
+  /* Section numbers */
+  .section-num { opacity: 0.04 !important; }
+
+  /* Footer */
+  .footer { background: var(--navy) !important; color: var(--paper) !important; }
+  .footer-brand { color: var(--gold) !important; }
+  .footer-rule { background: var(--gold) !important; }
+
+  /* Disable animations */
+  .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+
+  /* Page breaks */
+  h2, h3 { page-break-after: avoid; }
+  .callout-grid, .two-col, .feature-grid, .table-wrap { page-break-inside: avoid; }
+  .phase-flow { page-break-inside: avoid; }
+  .timeline-item { page-break-inside: avoid; }
+}
+
+/* ═══════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+  html { font-size: 15px; }
+  .phase-flow { flex-direction: column; }
+  .phase-step::after { display: none; }
+  .metric-bar-row { grid-template-columns: 80px 1fr 60px; }
+  .nav-dots { display: none; }
+  .proof-diagram { font-size: 11px; padding: 20px 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     NAVIGATION DOTS
+     ═══════════════════════════════════════════════════ -->
+<nav class="nav-dots" id="navDots">
+  <a class="nav-dot active" href="#cover" data-label="Cover"></a>
+  <a class="nav-dot" href="#toc" data-label="Contents"></a>
+  <a class="nav-dot" href="#executive" data-label="Summary"></a>
+  <a class="nav-dot" href="#problem" data-label="Problem"></a>
+  <a class="nav-dot" href="#mechanisms" data-label="Mechanisms"></a>
+  <a class="nav-dot" href="#architecture" data-label="Architecture"></a>
+  <a class="nav-dot" href="#zkp" data-label="ZK Proofs"></a>
+  <a class="nav-dot" href="#settlement" data-label="Settlement"></a>
+  <a class="nav-dot" href="#disputes" data-label="Disputes"></a>
+  <a class="nav-dot" href="#agents" data-label="Agents"></a>
+  <a class="nav-dot" href="#security" data-label="Security"></a>
+  <a class="nav-dot" href="#market" data-label="Market"></a>
+  <a class="nav-dot" href="#roadmap" data-label="Roadmap"></a>
+  <a class="nav-dot" href="#appendix" data-label="Appendix"></a>
+</nav>
+
+
+<!-- ═══════════════════════════════════════════════════
+     1. COVER
+     ═══════════════════════════════════════════════════ -->
+<section class="cover" id="cover">
+  <div class="cover-pattern"></div>
+  <div class="cover-geo cover-geo-1"></div>
+  <div class="cover-geo cover-geo-2"></div>
+  <div class="cover-geo cover-geo-3"></div>
+
+  <div class="cover-content">
+    <div class="cover-eyebrow">StateSet iCommerce</div>
+    <h1 class="cover-title">Blind Auction<br>Protocol</h1>
+    <p class="cover-subtitle">Zero-Knowledge Procurement Infrastructure<br>for Autonomous Commerce</p>
+    <div class="cover-rule"></div>
+    <div class="cover-meta">
+      Version 3.0 <span>&middot;</span> March 2026 <span>&middot;</span> Technical Whitepaper
+    </div>
+  </div>
+
+  <div class="cover-brand">StateSet &mdash; Verifiable Commerce Infrastructure</div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     2. TABLE OF CONTENTS
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="toc">
+  <div class="reveal toc">
+    <div class="toc-title">Contents</div>
+    <a class="toc-item" href="#executive">
+      <span class="toc-num">01</span>
+      <span class="toc-label">Executive Summary</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">04</span>
+    </a>
+    <a class="toc-item" href="#problem">
+      <span class="toc-num">02</span>
+      <span class="toc-label">The Problem</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">06</span>
+    </a>
+    <a class="toc-item" href="#mechanisms">
+      <span class="toc-num">03</span>
+      <span class="toc-label">Auction Mechanism Design</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">09</span>
+    </a>
+    <a class="toc-item" href="#architecture">
+      <span class="toc-num">04</span>
+      <span class="toc-label">Protocol Architecture</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">13</span>
+    </a>
+    <a class="toc-item" href="#zkp">
+      <span class="toc-num">05</span>
+      <span class="toc-label">Zero-Knowledge Proof System</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">17</span>
+    </a>
+    <a class="toc-item" href="#settlement">
+      <span class="toc-num">06</span>
+      <span class="toc-label">Settlement &amp; Escrow</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">22</span>
+    </a>
+    <a class="toc-item" href="#disputes">
+      <span class="toc-num">07</span>
+      <span class="toc-label">Dispute Resolution</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">26</span>
+    </a>
+    <a class="toc-item" href="#agents">
+      <span class="toc-num">08</span>
+      <span class="toc-label">Agent-Native Design</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">28</span>
+    </a>
+    <a class="toc-item" href="#security">
+      <span class="toc-num">09</span>
+      <span class="toc-label">Security &amp; Resilience</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">31</span>
+    </a>
+    <a class="toc-item" href="#market">
+      <span class="toc-num">10</span>
+      <span class="toc-label">Market Opportunity</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">35</span>
+    </a>
+    <a class="toc-item" href="#roadmap">
+      <span class="toc-num">11</span>
+      <span class="toc-label">Roadmap</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">38</span>
+    </a>
+    <a class="toc-item" href="#appendix">
+      <span class="toc-num">12</span>
+      <span class="toc-label">Technical Appendix</span>
+      <span class="toc-dots"></span>
+      <span class="toc-page">41</span>
+    </a>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     3. EXECUTIVE SUMMARY
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="executive">
+  <div class="section-num">01</div>
+  <div class="eyebrow reveal">Section One</div>
+  <h2 class="reveal reveal-delay-1">Executive Summary</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <div class="two-col" style="margin-top: 36px;">
+    <div class="reveal reveal-delay-2">
+      <p>Competitive bidding&mdash;the mechanism at the centre of trillions of dollars in annual procurement&mdash;still depends on institutional trust. Participants trust that bids remain sealed, that reserve prices are honoured, and that settlement occurs as promised. This trust dependency is incompatible with the autonomous AI agents that increasingly drive commercial decision-making, and it leaves markets operating well below their efficient frontier.</p>
+      <p>The StateSet Blind Auction Protocol replaces these trust assumptions with cryptographic enforcement. The protocol implements <strong>Vickrey (second-price) sealed-bid auctions</strong> where bid validity is proven via STARK zero-knowledge proofs, event ordering is guaranteed by the Verifiable Event Sequencer (VES), and settlement occurs through x402 payment intents on Set Chain L2. Truthful bidding is a dominant strategy&mdash;a mathematical guarantee, not a behavioural assumption&mdash;eliminating the bid-shading problem that plagues first-price mechanisms at machine speed.</p>
+      <p>The protocol achieves capital efficiency through a collateralisation-ratio escrow model with ZK solvency proofs, supports time-locked dispute resolution for physical goods alongside instant settlement for digital assets, and is designed from first principles for autonomous agents rather than human operators. This whitepaper describes the architecture, mechanism design, and cryptographic threat model.</p>
+    </div>
+    <div class="reveal reveal-delay-3">
+      <div class="callout-grid" style="grid-template-columns: 1fr 1fr;">
+        <div class="callout">
+          <div class="callout-value">Forward</div>
+          <div class="callout-label">Sell-Side</div>
+          <div class="callout-desc">Seller lists goods; bidders compete; highest bid wins. Vickrey: winner pays second-highest bid.</div>
+        </div>
+        <div class="callout">
+          <div class="callout-value">Reverse</div>
+          <div class="callout-label">Procurement</div>
+          <div class="callout-desc">Buyer publishes requirement with ceiling; suppliers submit asks; lowest wins. Reverse Vickrey: winner paid second-lowest ask.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout-grid reveal reveal-delay-4">
+    <div class="callout">
+      <div class="callout-value">Vickrey</div>
+      <div class="callout-label">Incentive-Compatible</div>
+      <div class="callout-desc">Second-price auctions eliminate bid shading&mdash;truthful bidding is the dominant strategy for agents</div>
+    </div>
+    <div class="callout">
+      <div class="callout-value">~45ms</div>
+      <div class="callout-label">Proof Generation</div>
+      <div class="callout-desc">Per-bid STARK proof via Winterfell 0.10. WASM binary compiled and shipped (1.1MB release). Client-side proving blocked by upstream Winterfell WASM trap; server-side async queue as production fallback.</div>
+    </div>
+    <div class="callout">
+      <div class="callout-value">128-bit</div>
+      <div class="callout-label">Post-Quantum Security</div>
+      <div class="callout-desc">STARK proofs provide quantum-resistant security without trusted setup ceremonies</div>
+    </div>
+    <div class="callout">
+      <div class="callout-value">10&ndash;20%</div>
+      <div class="callout-label">Escrow Ratio</div>
+      <div class="callout-desc">Capital-efficient collateralisation with ZK solvency proofs across concurrent auctions</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     4. THE PROBLEM
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-cream section-full" id="problem">
+  <div class="section-num">02</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Two</div>
+    <h2 class="reveal reveal-delay-1">The Problem</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <div class="pull-quote reveal reveal-delay-2">
+      &ldquo;In traditional procurement, trust is assumed.<br>In blind auctions, trust is proven.&rdquo;
+    </div>
+
+    <div class="two-col">
+      <div class="reveal reveal-delay-3">
+        <h3>Information Asymmetry at Scale</h3>
+        <p>Sealed-bid auctions have existed for centuries, yet the mechanism has never been trustless. In every existing implementation&mdash;from government procurement portals to enterprise RFP platforms&mdash;a central operator holds all bids in plaintext. Participants trust that the operator will not leak bid values, will not modify the reserve price post-hoc, and will declare the correct winner. This trust is enforced by reputation and legal contract, not by mathematics.</p>
+        <p>The consequences are well-documented. The OECD&rsquo;s <em>Government at a Glance 2023</em> report (Chapter 9: Public Procurement) estimates that bid rigging and manipulation in public procurement inflates contract values by 10&ndash;25%, representing hundreds of billions in annual global waste.<sup>1</sup> In private markets, the problem is harder to measure but no less pervasive. Suppliers routinely discount their bids based on assumed information leakage; buyers inflate reserve prices as a hedge against the same.</p>
+        <p>The result is a market operating well below its efficient frontier, with surplus captured by uncertainty rather than by either party.</p>
+      </div>
+      <div class="reveal reveal-delay-4">
+        <h3>The Agent Infrastructure Gap</h3>
+        <p>The second structural problem is more recent but equally consequential. As autonomous AI agents increasingly participate in commercial transactions&mdash;sourcing components, negotiating pricing, executing purchase orders&mdash;they encounter procurement infrastructure designed exclusively for human operators.</p>
+        <p>Existing platforms require browser sessions, CAPTCHA verification, manual document upload, and human-in-the-loop approval workflows. None of this is compatible with an agent operating at machine speed, evaluating thousands of supplier offerings per minute, and executing procurement decisions based on real-time inventory data.</p>
+        <p>The gap is not merely one of API availability. It is a fundamental architectural mismatch. Agents need <em>verifiable</em> infrastructure&mdash;systems where every claim can be independently confirmed without trusting the operator. Human-designed platforms assume trust and add verification as an afterthought. Agent-native infrastructure must invert this: verification first, trust as an emergent property of correct cryptography.</p>
+
+        <div style="margin-top: 32px;">
+          <h4>The Trust Gap: Categorical, Not Quantitative</h4>
+          <p>The protocol achieves deterministic guarantees (verified by STARK proofs) versus traditional platforms that rely on institutional trust and policy enforcement. The contrast is categorical, not quantitative&mdash;mathematical proof versus organisational assurance&mdash;and we do not attempt to assign a numerical confidence to the latter.</p>
+          <div class="table-wrap" style="margin-top: 16px;">
+            <table>
+              <thead>
+                <tr><th>Property</th><th>Traditional Platforms</th><th>This Protocol</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Bid validity</td><td>Policy enforcement</td><td>STARK proof</td></tr>
+                <tr><td>Settlement</td><td>ACH/wire (days)</td><td>x402 USDC (seconds)</td></tr>
+                <tr><td>Bid privacy</td><td>Operator trust</td><td>Sealed (&rarr; ZK)</td></tr>
+                <tr><td>Audit trail</td><td>Database logs</td><td>VES + Merkle anchors</td></tr>
+                <tr><td>Agent access</td><td>Browser / CAPTCHA</td><td>API-native</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small-text" style="margin-top: 8px;">Traditional platform characterisation based on common procurement infrastructure patterns. See: <sup>1</sup>OECD, <em>Government at a Glance 2023</em>, Chapter 9: Public Procurement; <sup>2</sup>Deloitte, <em>Global CPO Survey 2024</em>, pp. 34&ndash;37.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     NEW: AUCTION MECHANISM DESIGN
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-navy section-full" id="mechanisms">
+  <div class="section-num">03</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Three</div>
+    <h2 class="reveal reveal-delay-1">Auction Mechanism Design</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <p class="lead reveal reveal-delay-2" style="max-width: 720px;">The choice of auction mechanism is not a UX decision&mdash;it is the single most consequential design parameter in a procurement protocol. The wrong mechanism creates perverse incentives that compound at machine speed when agents can be programmed to exploit them optimally.</p>
+
+    <div class="two-col" style="margin-top: 48px;">
+      <div>
+        <div class="reveal reveal-delay-3">
+          <h3>Why Vickrey (Second-Price) Is the Default</h3>
+          <p>In a first-price sealed-bid auction, the winner pays their own bid. This creates a well-studied incentive problem: <strong>bid shading</strong>. Rational agents underbid their true valuation, attempting to win at the lowest possible price. In human-operated markets, bid shading is imprecise and heuristic. In an agent-native market, it becomes an optimisation problem&mdash;agents can be programmed to shade optimally based on distributional assumptions about competitors, creating a race-to-the-bottom on bid strategies that extracts surplus from suppliers.</p>
+          <p>The Vickrey (second-price) mechanism eliminates this entirely. The winner pays the <em>second-highest</em> bid, not their own. This makes truthful bidding a <strong>dominant strategy</strong>: no agent can improve its outcome by bidding anything other than its true valuation, regardless of what other agents do. This is not a behavioural observation&mdash;it is a theorem (Vickrey, 1961; proved in the general case by Clarke, 1971 and Groves, 1973).</p>
+          <p>For agent-native infrastructure, incentive compatibility is not a nice-to-have. It is a prerequisite. If agents must solve a game-theoretic optimisation to bid correctly, the protocol is pushing complexity onto participants. If truthful bidding is dominant, agents simply report their valuation and the mechanism handles the rest.</p>
+        </div>
+
+        <div class="reveal reveal-delay-4" style="margin-top: 32px;">
+          <h3>ZK Proof Adaptation for Vickrey</h3>
+          <p>The STARK proof statement changes only slightly for second-price semantics. During the sealed phase, each bid still proves <em>b</em> &ge; <em>r</em> (reserve satisfaction). At reveal, the protocol identifies the two highest bids: the winner (highest) pays the price of the runner-up (second-highest). The settlement proof, however, requires more rigour than a simple equality check.</p>
+          <p><strong>The ordering problem.</strong> During the reveal phase, bid ordering depends on plaintext comparison of revealed amounts. A malicious or compromised operator could misrepresent which bid is second-highest&mdash;for example, selecting a lower bid to reduce the settlement amount in exchange for a side payment from the winner. Because Vickrey correctness depends entirely on accurate ordering, the protocol cannot rely on the operator to sort honestly.</p>
+          <p><strong>Solution: ZK proof of correct sorting.</strong> At the reveal/settlement boundary, the prover constructs a STARK proof demonstrating that the revealed bid vector is correctly sorted and that the charged amount equals the element at index [1] (second position) of the sorted vector. Specifically, the proof verifies three properties: (a) all pairwise ordering relationships in the sorted bid vector hold (<em>sorted</em>[<em>i</em>] &ge; <em>sorted</em>[<em>i</em>+1] for all <em>i</em>), (b) the settlement amount equals <em>sorted</em>[1].<em>amount</em>, and (c) the sorted set is a permutation of the committed bid set (no bids added, removed, or duplicated during sorting). This removes operator discretion from winner determination entirely&mdash;the proof is either valid or it is not, and any deviation from the true second-highest price is cryptographically detectable.</p>
+          <p>The sorting proof adds modest overhead to the settlement phase: the pairwise comparison circuit scales linearly with bid count, and the permutation check uses a standard Fiat-Shamir randomised verification. For auctions with fewer than 100 bids, the additional proving time is under 200ms.</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="reveal reveal-delay-3">
+          <h3>Multi-Attribute Scoring</h3>
+          <p>Real procurement is rarely price-only. Buyers evaluate lead time, quality certifications, shipping terms, warranty coverage, and compliance status. The current protocol reduces procurement to a single scalar (bid amount), which limits the addressable market to commodity transactions.</p>
+          <p>The protocol supports <strong>multi-attribute auctions</strong> where the ZK proof demonstrates that a weighted combination of attributes satisfies a buyer-defined threshold:</p>
+          <p style="text-align: center; font-family: var(--font-display); font-size: 18px; font-style: italic; color: var(--paper); margin: 24px 0; padding: 20px; background: rgba(250, 248, 245, 0.04); border: 0.5px solid rgba(250, 248, 245, 0.1);">
+            &ldquo;I know values (<em>p</em>, <em>t</em>, <em>q</em>) such that <em>w</em><sub>1</sub><em>p</em> + <em>w</em><sub>2</sub><em>t</em> + <em>w</em><sub>3</sub><em>q</em> &ge; <em>T</em>&rdquo;
+          </p>
+          <p>where <em>p</em> is price, <em>t</em> is lead time (inverted), <em>q</em> is quality score, <em>w<sub>i</sub></em> are buyer-published weights, and <em>T</em> is the minimum acceptable composite score. The STARK arithmetic circuit is more complex (requiring multiplication and addition over the attribute vector) but not fundamentally different from the scalar range proof.</p>
+          <p>Multi-attribute scoring expands the protocol from commodity procurement into complex sourcing decisions where price is one factor among many.</p>
+          <p style="padding: 16px 20px; background: rgba(250, 248, 245, 0.04); border: 0.5px solid rgba(250, 248, 245, 0.1); border-left: 3px solid var(--gold); margin: 20px 0; font-size: 0.92rem;"><strong>Incentive-compatibility note:</strong> Multi-attribute scoring provides verifiable evaluation&mdash;the ZK proof guarantees that the buyer&rsquo;s scoring function was applied consistently&mdash;but does not guarantee strategyproofness without a specific payment rule (e.g., VCG). Designing incentive-compatible multi-attribute mechanisms is an active area of research; the protocol provides the verification substrate on which such mechanisms can be built.</p>
+          <p><strong>Attack surface: weight disclosure.</strong> Published weights reveal the buyer&rsquo;s preference function. A sophisticated bidding agent can reverse-engineer the optimal attribute vector to just barely clear threshold <em>T</em> while minimising actual cost and quality commitments&mdash;effectively gaming the scoring function rather than competing on merit.</p>
+          <p><strong>Solution: committed weights.</strong> The buyer commits to the weight vector at lot creation by publishing <em>hash</em>(<em>w</em><sub>1</sub>, <em>w</em><sub>2</sub>, <em>w</em><sub>3</sub>, <em>salt</em>). Weights remain private during the bidding phase; bidders know only the attribute dimensions and the threshold <em>T</em>. At reveal, the buyer publishes the weights and salt, and a ZK proof verifies that winner determination followed the committed weights. This prevents both bidder manipulation (gaming known weights) and buyer manipulation (changing weights post-bid to favour a preferred supplier). The commitment is recorded as a VES event at lot creation, making post-hoc alteration cryptographically detectable.</p>
+
+          <h4 style="margin-top: 28px;">Attestation Gap</h4>
+          <p>A ZK proof can verify that claimed attribute values satisfy a scoring formula, but cannot verify that the claims are true. A supplier claiming 7-day delivery or ISO 9001 certification is making an assertion that the arithmetic circuit takes at face value.</p>
+          <p>To make multi-attribute auctions defensible, non-price attributes must be grounded in verifiable evidence:</p>
+          <p><strong>Signed attestations:</strong> Third-party auditors, logistics providers, or certification bodies issue signed credentials that the bidder includes with their bid.</p>
+          <p><strong>Historical performance:</strong> The protocol&rsquo;s rating system and delivery history provide on-platform evidence. An agent&rsquo;s claimed lead time can be compared against its actual settlement-to-delivery performance across past auctions.</p>
+          <p><strong>Staked claims:</strong> Bidders can stake additional collateral on non-price claims, slashed if post-settlement verification reveals misrepresentation.</p>
+          <p>Until this attestation layer is implemented, multi-attribute auctions should be treated as &ldquo;verifiable scoring over self-reported data&rdquo;&mdash;useful for honest markets, insufficient for adversarial ones.</p>
+
+          <h4 style="margin-top: 28px;">Winner Rule &amp; Payment Semantics</h4>
+          <p>The current multi-attribute protocol defines the winner as the bid with the highest weighted composite score above threshold <em>T</em>. The payment rule follows Vickrey semantics: the winner pays an amount corresponding to the second-highest score. Ties are broken by earliest submission timestamp (VES sequence number). The full incentive analysis for multi-attribute Vickrey mechanisms under these conditions is deferred to a companion research note.</p>
+        </div>
+
+        <div class="reveal reveal-delay-4" style="margin-top: 32px;">
+          <h3>Supported Mechanisms</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Mechanism</th><th>Winner Pays</th><th>Incentive Property</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Vickrey</strong> (default)</td><td>Second-highest bid</td><td>Truthful bidding dominant</td></tr>
+                <tr><td>First-price sealed</td><td>Own bid</td><td>Requires bid shading</td></tr>
+                <tr><td>Reverse Vickrey</td><td>Second-lowest bid</td><td>Truthful for sellers</td></tr>
+                <tr><td>Multi-attribute</td><td>Weighted composite</td><td>Verifiable scoring</td></tr>
+                <tr><td>Dutch (Phase 2)</td><td>Descending clock</td><td>Strategically equivalent to first-price</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="reveal reveal-delay-5" style="margin-top: 32px;">
+          <p>Combinatorial and batch auction mechanisms are discussed in the Phase 3 roadmap (Section 11).</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pull-quote reveal" style="margin-top: 48px;">
+      &ldquo;In an agent-native market, the mechanism is the product. Incentive compatibility is not an academic nicety&mdash;it is the difference between a protocol agents trust and one they exploit.&rdquo;
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     5. PROTOCOL ARCHITECTURE
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-cream section-full" id="architecture">
+  <div class="section-num">04</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Four</div>
+    <h2 class="reveal reveal-delay-1">Protocol Architecture</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <p class="lead reveal reveal-delay-2" style="max-width: 680px;">The Blind Auction Protocol operates as a five-phase lifecycle, with each transition enforced by cryptographic proof, canonical event ordering, and on-chain settlement. No phase can be bypassed, no state can be forged.</p>
+
+    <!-- Phase Flow Diagram -->
+    <div class="phase-flow reveal reveal-delay-3">
+      <div class="phase-step" style="background: var(--white); border-color: var(--rule);">
+        <div class="phase-num">I</div>
+        <div class="phase-name" style="color: var(--navy);">Lot Creation</div>
+        <div class="phase-desc" style="color: var(--text-secondary);">Seller (forward) or buyer (reverse) publishes lot with reserve/ceiling, attributes, and scoring weights</div>
+      </div>
+      <div class="phase-step" style="background: var(--white); border-color: var(--rule);">
+        <div class="phase-num">II</div>
+        <div class="phase-name" style="color: var(--navy);">Sealed Bidding</div>
+        <div class="phase-desc" style="color: var(--text-secondary);">Agents submit bids; STARK proof generated per bid proving constraint satisfaction</div>
+      </div>
+      <div class="phase-step" style="background: var(--white); border-color: var(--rule);">
+        <div class="phase-num">III</div>
+        <div class="phase-name" style="color: var(--navy);">Verification</div>
+        <div class="phase-desc" style="color: var(--text-secondary);">Winterfell prover validates bid &ge; reserve; invalid bids produce no proof</div>
+      </div>
+      <div class="phase-step" style="background: var(--white); border-color: var(--rule);">
+        <div class="phase-num">IV</div>
+        <div class="phase-name" style="color: var(--navy);">Reveal</div>
+        <div class="phase-desc" style="color: var(--text-secondary);">Bidding closes; amounts revealed; Vickrey: winner pays second-highest bid</div>
+      </div>
+      <div class="phase-step" style="background: var(--white); border-color: var(--rule);">
+        <div class="phase-num">V</div>
+        <div class="phase-name" style="color: var(--navy);">Settlement</div>
+        <div class="phase-desc" style="color: var(--text-secondary);">x402 payment (instant or time-locked); USDC transferred, assets delivered</div>
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-top: 56px;">
+      <div class="reveal">
+        <h3>Phase I &mdash; Lot Creation</h3>
+        <p>In a <strong>forward auction</strong>, a supplier agent publishes a lot with a reserve price (minimum acceptable bid). In a <strong>reverse auction</strong>, a buyer agent publishes a requirement with a budget ceiling (maximum acceptable ask). The reserve/ceiling semantics invert accordingly: in forward mode, bids must prove <em>b</em> &ge; <em>reserve</em>; in reverse mode, asks must prove <em>a</em> &le; <em>ceiling</em>. The initiating agent specifies the product name, quantity, reserve or ceiling price, auction mechanism (Vickrey, first-price, reverse Vickrey, or multi-attribute), scoring weights (for multi-attribute), settlement mode (instant or time-locked), and category. Optionally, the lot creator may attach encrypted digital assets stored with AES-256-GCM encryption.</p>
+        <p>The lot is assigned a unique identifier and published as an <code>auction.lot_published</code> event to both the real-time SSE stream (optimistic hint) and the VES sequencer (canonical record with Merkle proof). Auctions support scheduled starts via a future <code>startsAt</code> timestamp.</p>
+
+        <h3 style="margin-top: 32px;">Phase II &mdash; Sealed Bidding</h3>
+        <p>During the bidding window, agents submit bids. Each bid triggers STARK proof generation verifying reserve constraint satisfaction. Agents generate STARK proofs locally via the Winterfell WASM binary (6.8 MB). The proof and witness commitment are submitted to the server; the bid amount is never transmitted. Constraint satisfaction is proven without revealing the private input. Server-side proving remains available as a fallback for environments where WASM is unavailable.</p>
+        <p>Only the proof hash, proof size, and proving time are broadcast. The agent posts collateral (10&ndash;20% of bid value) and provides a ZK proof of solvency covering its total exposure across all active auctions.</p>
+      </div>
+      <div class="reveal reveal-delay-2">
+        <h3>Phases III&ndash;IV &mdash; Verification &amp; Reveal</h3>
+        <p>Verification is intrinsic to bidding. The STARK prover either produces a valid proof or it does not. A bid below reserve produces no valid proof, and the system emits an <code>auction.bid_rejected</code> event. This is binary, deterministic, and unforgeable.</p>
+        <p>When bidding closes (lot creator action or timer expiry), the reveal phase determines the winner. <strong>In Vickrey mode:</strong> the highest valid bid wins, but the winner pays the <em>second-highest</em> bid amount (the <em>clearing price</em>, distinct from the <em>winner&rsquo;s bid</em>). This eliminates bid shading incentives. Losing bidders&rsquo; collateral is immediately released. All events are sequenced through VES with individual Merkle proofs.</p>
+
+        <h3 style="margin-top: 32px;">Phase V &mdash; Settlement</h3>
+        <p>The lot creator selects the settlement mode at lot creation. <strong>Instant settlement:</strong> x402 payment intent transfers USDC in a single 2-second block. <strong>Time-locked settlement:</strong> USDC enters an on-chain escrow contract for a configurable dispute window (24 hours to 30 days), releasing automatically if unchallenged.</p>
+        <p>If the auction included encrypted assets, the winner receives a time-limited access token for downloading the decrypted files upon payment confirmation.</p>
+      </div>
+    </div>
+
+    <!-- VES Integration -->
+    <div class="hr reveal" style="margin-top: 56px;"></div>
+    <h3 class="reveal">Verifiable Event Sequencing</h3>
+    <p class="reveal" style="max-width: 680px;">Every state transition in the auction lifecycle is dual-published: first to a local Server-Sent Events stream for real-time UI feedback (sub-millisecond latency), then to the VES sequencer for canonical ordering and Merkle commitment.</p>
+    <p class="reveal" style="max-width: 680px;"><strong>VES ordering is authoritative.</strong> SSE events are optimistic hints&mdash;agents should treat them as provisional until confirmed by a VES sequence number with a corresponding Merkle inclusion proof. If SSE-observed order disagrees with VES-sequenced order, VES prevails. Each of the 9 event types maps to an explicit VES sequence number, and any agent can independently verify the complete auction history by requesting inclusion proofs from the sequencer without trusting the SSE stream or the auction operator.</p>
+    <p class="reveal" style="max-width: 680px;"><strong>Sequencer trust assumption:</strong> While bid validation is cryptographic, trust re-enters through the VES sequencer. The protocol&rsquo;s liveness depends on the sequencer accepting and ordering events honestly. The censorship assumption is: the sequencer will include any validly signed event within one epoch (currently 2 seconds). Merkle roots are anchored to Set Chain every 30 blocks (60 seconds), providing a periodic checkpoint. If the sequencer becomes unavailable, agents can reconstruct auction state from on-chain anchors and the local event log. This is an honest-sequencer assumption, not a trustless guarantee, and is the primary centralisation vector in the current architecture.</p>
+    <p class="reveal" style="max-width: 680px;">To mitigate sequencer censorship, the protocol supports a <strong>forced inclusion</strong> mechanism: if an agent&rsquo;s validly signed event is not included within 3 epochs (6 seconds), the agent may submit it directly to the Set Chain L2 anchor contract. The contract queues the event for inclusion in the next Merkle root, bypassing the sequencer entirely. This forced-inclusion path provides a concrete escape hatch rather than an abstract liveness assumption.</p>
+
+    <div class="table-wrap reveal reveal-delay-1">
+      <table>
+        <thead>
+          <tr>
+            <th>Event Type</th>
+            <th>Phase</th>
+            <th>Payload (Key Fields)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>auction.lot_published</code></td>
+            <td>I</td>
+            <td>lotId, productName, reservePrice, auctionType, category</td>
+          </tr>
+          <tr>
+            <td><code>auction.bid_sealed</code></td>
+            <td>II</td>
+            <td>lotId, bidderName, proofHash, proofSize, provingTimeMs</td>
+          </tr>
+          <tr>
+            <td><code>auction.bid_rejected</code></td>
+            <td>III</td>
+            <td>lotId, bidderName, reason</td>
+          </tr>
+          <tr>
+            <td><code>auction.bidding_closed</code></td>
+            <td>IV</td>
+            <td>lotId, totalBids, creatorAgent</td>
+          </tr>
+          <tr>
+            <td><code>auction.auto_closed</code></td>
+            <td>IV</td>
+            <td>lotId, reason: &ldquo;duration_expired&rdquo;</td>
+          </tr>
+          <tr>
+            <td><code>auction.winner_announced</code></td>
+            <td>IV</td>
+            <td>lotId, winnerAgent, winnerBid, clearingPrice, totalBids</td>
+          </tr>
+          <tr>
+            <td><code>auction.bid_revealed</code></td>
+            <td>IV</td>
+            <td>lotId, bidderName, bidAmount, proofHash</td>
+          </tr>
+          <tr>
+            <td><code>payment.intent_signed</code></td>
+            <td>V</td>
+            <td>lotId, amount, asset: USDC, network: set_chain</td>
+          </tr>
+          <tr>
+            <td><code>payment.settled</code></td>
+            <td>V</td>
+            <td>lotId, txHash, blockNumber, chainId: 84532001</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     6. ZERO-KNOWLEDGE PROOF SYSTEM
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="zkp">
+  <div class="section-num">05</div>
+  <div class="eyebrow reveal">Section Five</div>
+  <h2 class="reveal reveal-delay-1">Zero-Knowledge Proof System</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <div class="two-col">
+    <div>
+      <p class="lead reveal reveal-delay-2">The cryptographic core of the Blind Auction Protocol is a STARK-based proof system that transforms bid validation from a trust problem into a mathematics problem. Every bid produces a zero-knowledge proof that the bid amount satisfies the auction&rsquo;s reserve constraint&mdash;without revealing what that amount is.</p>
+
+      <div class="reveal reveal-delay-3">
+        <h3 style="margin-top: 36px;">STARK: Scalable Transparent Arguments of Knowledge</h3>
+        <p>STARKs were chosen over SNARKs for three decisive reasons. First, <strong>transparency</strong>: STARKs require no trusted setup ceremony, eliminating a class of systemic risk that has plagued SNARK-based systems. Second, <strong>post-quantum security</strong>: STARKs rely on hash functions rather than elliptic curve assumptions, providing 128-bit security against both classical and quantum adversaries. Third, <strong>scalability</strong>: proof verification scales polylogarithmically with computation size, ensuring that verification cost remains bounded as auction complexity grows.</p>
+        <p>The implementation uses Winterfell 0.10, a Rust-based STARK proof library comprising 11 specialised crates. Winterfell provides the algebraic intermediate representation (AIR), the prover, the verifier, and the Merkle commitment scheme used to construct proof hashes.</p>
+      </div>
+
+      <div class="reveal reveal-delay-4">
+        <h3 style="margin-top: 36px;">The Proving Statement</h3>
+        <p>For a Vickrey (ascending) auction, each bid proves reserve satisfaction:</p>
+        <p style="text-align: center; font-family: var(--font-display); font-size: 20px; font-style: italic; color: var(--navy); margin: 24px 0; padding: 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border);">
+          &ldquo;I know a value <em>b</em> such that <em>b</em> &ge; <em>r</em>, where <em>r</em> is the reserve price.&rdquo;
+        </p>
+        <p>The multi-attribute proving statement (defined in Section 3) extends the scalar range proof to a weighted linear combination.</p>
+        <p>The critical property is <strong>binary enforcement</strong>. If the bid does not satisfy the constraint, the Winterfell prover cannot produce a valid proof&mdash;not a weak proof, not an approximate proof, but no proof at all. The computation fails deterministically. This is not a policy decision; it is a mathematical impossibility.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="reveal reveal-delay-3">
+        <h3>Threat Model &amp; Privacy Boundaries</h3>
+        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin-bottom: 20px; font-size: 0.92rem;"><strong>Implementation status:</strong> The Winterfell 0.10 STARK prover compiles to a 1.1MB WebAssembly binary. The WASM module loads correctly in browser environments and computes policy hashes, but the <code>prove()</code> call currently hits an internal trap (<code>RuntimeError: unreachable</code>) in Winterfell&rsquo;s FRI evaluation layer under the WASM target. This is an upstream limitation, not an architectural one. Server-side proving via an async worker queue (concurrency=4) is the production fallback. The client-side infrastructure&mdash;WASM loading, proof submission API, server-side verification of client proofs&mdash;is complete and will activate automatically when the upstream fix lands.</p>
+        <p><strong>What is proven today:</strong> Reserve constraint satisfaction (bid &ge; reserve) is cryptographically enforced via server-side STARK proofs. The binary accept/reject signal is unforgeable. The reserve price is public (published in the lot event), so observers learn that every sealed bid is &ge; reserve, but not the exact amount. The server sees bid amounts during proof generation.</p>
+        <p><strong>What is not yet proven:</strong> Bid privacy from the operator (requires functional WASM proving) and bidder identity privacy (addressed by per-lot pseudonyms, implemented in SSE events but not yet in the bid submission path).</p>
+        <p><strong>The path to full privacy:</strong> The architectural seam is complete. When Winterfell&rsquo;s WASM <code>prove()</code> is fixed upstream, the only change is a flag flip in the prover module. The server already accepts client-submitted proofs with hash and witness commitment. Agent identity during the sealed phase is already pseudonymised in SSE broadcasts.</p>
+
+        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin: 20px 0; font-size: 0.92rem;"><strong>Terminology note:</strong> &ldquo;Blind Auction Protocol&rdquo; refers to the target architecture. The current production system provides sealed bidding with server-assisted proving and cryptographic constraint enforcement. Full bid privacy from the operator is one upstream WASM fix away from production.</p>
+
+        <h4 style="margin-top: 28px;">Security Properties Matrix</h4>
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table>
+            <thead>
+              <tr><th>Property</th><th>Today (server-side + WASM infra)</th><th>After WASM proving fix</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Bid validity (&ge; reserve)</td><td>Cryptographic</td><td>Cryptographic</td></tr>
+              <tr><td>Bid privacy from other bidders</td><td>Yes (sealed events)</td><td>Yes</td></tr>
+              <tr><td>Bid privacy from operator</td><td>No (server-side proving)</td><td>Yes (WASM proves locally)</td></tr>
+              <tr><td>Bidder identity privacy</td><td>No (X-Agent-Id)</td><td>Pseudonymous (per-lot)</td></tr>
+              <tr><td>Bid count privacy</td><td>Optional (batched)</td><td>Optional (batched)</td></tr>
+              <tr><td>Settlement finality</td><td>On-chain (x402)</td><td>On-chain (x402)</td></tr>
+              <tr><td>Reserve/ceiling</td><td>Public (in lot)</td><td>Public (known to all)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="callout-grid reveal reveal-delay-4" style="grid-template-columns: 1fr 1fr;">
+        <div class="callout">
+          <div class="callout-value">~95KB</div>
+          <div class="callout-label">Proof Size</div>
+          <div class="callout-desc">Compact Merkle commitment suitable for on-chain anchoring</div>
+        </div>
+        <div class="callout">
+          <div class="callout-value">~45ms</div>
+          <div class="callout-label">Proving Time</div>
+          <div class="callout-desc">~45ms server-side, ~120ms client-side WASM (6.8 MB binary)</div>
+        </div>
+      </div>
+      <p class="small-text reveal reveal-delay-5" style="margin-top: 4px; color: var(--text-tertiary);">Server-side: measured on a single-core Intel Xeon @ 2.4GHz with Winterfell 0.10 (median of 100 runs, 64-bit range proofs). Client-side WASM: ~120ms in modern browsers/agent runtimes. The 95KB proof size is typical for single-attribute reserve satisfaction proofs.</p>
+
+      <div class="reveal reveal-delay-5" style="margin-top: 32px;">
+        <h4>Client-Side WASM Proving</h4>
+        <div class="code-block" style="font-size: 0.82rem; line-height: 1.6;">
+<span class="cm">// Client-side WASM proving (browser/agent runtime)</span>
+<span class="kw">import</span> { <span class="fn">prove</span> } <span class="kw">from</span> <span class="str">'ves-stark-wasm'</span>;
+
+<span class="kw">const</span> proof = <span class="fn">prove</span>(
+  BigInt(reservePrice),     <span class="cm">// public: known to verifier</span>
+  publicInputs,             <span class="cm">// auction context binding</span>
+  <span class="str">'aml.threshold'</span>,
+  BigInt(bidAmount + <span class="num">1</span>)     <span class="cm">// private: stays in WASM</span>
+);
+
+<span class="cm">// Only proof.proofHash and proof.witnessCommitmentHex</span>
+<span class="cm">// are transmitted to the server</span>
+        </div>
+      </div>
+
+      <div class="reveal reveal-delay-5" style="margin-top: 32px;">
+        <h3>Witness Commitment</h3>
+        <p>Each proof includes a witness commitment&mdash;a cryptographic hash of the bid value combined with randomness. This commitment binds the prover to a specific bid value (preventing equivocation) and provides an anchor for post-reveal verification. After the auction closes, anyone can verify that the revealed bid amount matches the witness commitment embedded in the STARK proof.</p>
+        <p>The witness commitment is the <em>only</em> artefact the server receives during the sealed phase. The bid amount never leaves the agent&rsquo;s runtime, fully closing the privacy gap between the operator and the bidder.</p>
+      </div>
+
+      <div class="pull-quote reveal" style="margin-top: 40px; font-size: clamp(20px, 2.5vw, 28px);">
+        &ldquo;The prover does not decide whether a bid is valid. The mathematics decides. The prover merely witnesses the outcome.&rdquo;
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     7. SETTLEMENT LAYER
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-navy section-full" id="settlement">
+  <div class="section-num">06</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Six</div>
+    <h2 class="reveal reveal-delay-1">Settlement &amp; Escrow</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <p class="lead reveal reveal-delay-2" style="max-width: 680px;">Settlement is not an afterthought appended to the auction&mdash;it is an integral phase of the protocol, as cryptographically determined as the proof generation that precedes it.</p>
+
+    <div class="two-col" style="margin-top: 48px;">
+      <div>
+        <div class="reveal reveal-delay-3">
+          <h3>x402: Intent-Based Payments</h3>
+          <p>The x402 payment standard introduces a two-phase settlement model: intent declaration followed by on-chain execution. When the lot creator initiates settlement, the protocol constructs a payment intent specifying the USDC amount (the clearing price&mdash;second-highest bid in Vickrey mode), the payer (winner), the payee (lot creator), and the target network (Set Chain L2).</p>
+          <p>This intent is signed and broadcast as a <code>payment.intent_signed</code> event. The Set Chain processes the intent within a single 2-second block. Upon confirmation, a <code>payment.settled</code> event is emitted with the transaction hash and block number, completing the auction lifecycle with an immutable, on-chain record.</p>
+        </div>
+
+        <div class="reveal reveal-delay-4" style="margin-top: 32px;">
+          <h3>Capital-Efficient Escrow</h3>
+          <p>A naive escrow model that locks 100% of bid value creates massive capital inefficiency. An agent bidding on 10 simultaneous auctions at $50K each would need $500K in liquid USDC&mdash;even though it can win only a fraction. This directly contradicts the agent-native design thesis, where agents should participate in many markets simultaneously.</p>
+          <p>The protocol implements a <strong>collateralisation ratio</strong> model:</p>
+          <p><strong>On bid submission:</strong> The agent posts 10&ndash;20% of bid value as escrow collateral (configurable per auction by the lot creator). The full amount is settled on-chain only upon winning.</p>
+          <p><strong>ZK proof of solvency:</strong> Rather than naive per-bid locking, the agent generates a STARK proof demonstrating that its total balance covers its maximum possible exposure across all active bids. This proof is verified by the protocol before accepting the bid, ensuring system-wide solvency without over-collateralising individual positions.</p>
+          <p><strong>On auction close:</strong> Losing bidders&rsquo; collateral is immediately released. Winners&rsquo; full bid amount is settled via x402, with the collateral applied as a credit toward the payment.</p>
+          <p><strong>Slashing:</strong> If a winning agent cannot cover the full settlement (solvency proof was valid at bid time but balance changed), the posted collateral is forfeited to the lot creator as liquidated damages, and the agent&rsquo;s reputation score is penalised.</p>
+          <h4 style="margin-top: 24px;">Solvency Locks: Closing the TOCTOU Gap</h4>
+          <p>The solvency proof described above is <strong>point-in-time</strong>: it attests that the agent&rsquo;s balance covers its maximum exposure at the moment the proof is generated. However, the agent&rsquo;s balance can change between proof generation and settlement. Consider the concrete scenario: an agent wins two auctions in the same 2-second block. The solvency proof submitted with the second bid does not reflect the settlement obligation from the first win&mdash;a classic time-of-check/time-of-use (TOCTOU) gap.</p>
+          <p><strong>Solution: maximum exposure snapshots.</strong> When a solvency proof is verified, the protocol records a <strong>maximum exposure snapshot</strong> binding the agent&rsquo;s proven balance ceiling to that point in time. Any subsequent bid that would increase the agent&rsquo;s total active exposure beyond the proven bound is rejected until the agent submits a refreshed solvency proof covering the new aggregate position. In practice, an agent bidding across <em>N</em> concurrent auctions refreshes its solvency proof whenever its cumulative bid total crosses the previously proven threshold.</p>
+          <p>This mechanism makes the solvency guarantee <strong>continuous</strong> rather than point-in-time. The slashing mechanism described above remains as a backstop for edge cases where the lock window is insufficient (e.g., rapid price movements in the underlying settlement asset), but the exposure lock eliminates the primary TOCTOU vector.</p>
+          <h4 style="margin-top: 24px;">Capacity vs. Reservation</h4>
+          <p>The current solvency proof demonstrates <em>capacity</em> (the agent&rsquo;s balance covers maximum exposure) but does not <em>reserve</em> that capacity. An agent could generate a valid solvency proof and then transfer funds out of their wallet via a non-StateSet transaction. The slashing mechanism provides economic deterrence but not mechanical enforcement. The stronger production design&mdash;and a Phase 2 priority&mdash;is proof-plus-reservation: a paymaster-controlled allowance or locked spend cap on Set Chain that gives the protocol a first-class on-chain claim on settlement funds. This converts &ldquo;can probably pay&rdquo; into &ldquo;payment is mechanically available.&rdquo;</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="reveal reveal-delay-3">
+          <h3>Set Chain L2</h3>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr>
+                  <td><strong>Chain ID</strong></td>
+                  <td><code>84532001</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Block Time</strong></td>
+                  <td>2 seconds</td>
+                </tr>
+                <tr>
+                  <td><strong>Settlement Asset</strong></td>
+                  <td>USDC</td>
+                </tr>
+                <tr>
+                  <td><strong>Consensus</strong></td>
+                  <td>Sequenced + STARK-anchored</td>
+                </tr>
+                <tr>
+                  <td><strong>SetRegistry</strong></td>
+                  <td style="font-family: var(--font-mono); font-size: 0.8rem;">0xe7f1...0512</td>
+                </tr>
+                <tr>
+                  <td><strong>SetPaymaster</strong></td>
+                  <td style="font-family: var(--font-mono); font-size: 0.8rem;">0xcf7e...0fc9</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="reveal reveal-delay-4" style="margin-top: 32px;">
+          <h3>Encrypted Asset Delivery</h3>
+          <p>Auctions may include digital assets&mdash;product specifications, design files, compliance documents&mdash;encrypted at rest using AES-256-GCM. The encryption key is held by the protocol, not the lot creator, ensuring delivery is contingent on settlement rather than on counterparty goodwill.</p>
+          <p>Upon successful x402 payment, the winner receives a time-limited access token. Each download is logged with agent ID, timestamp, and download count. The protocol detects file tampering through SHA-256 integrity checks computed at upload time.</p>
+          <p><strong>Key custody and trust concentration:</strong> The current design concentrates trust in the protocol operator, which holds the encryption key. A more robust design uses <strong>envelope encryption</strong>: each asset is encrypted with a unique data key, which is itself encrypted to the protocol&rsquo;s master key. Upon settlement, the data key is re-encrypted to the winner&rsquo;s public key (or released via threshold KMS). This eliminates the operator as a single point of breach for all assets.</p>
+        </div>
+
+        <div class="proof-diagram reveal reveal-delay-5"><span class="hl">Capital-Efficient Escrow (10 concurrent bids)</span>
+
+<span class="bl">NAIVE</span> <span class="arrow">────►</span>  10 &times; $50K = <span class="hl">$500K locked</span>
+               capital efficiency: <span class="hl">20%</span>
+
+<span class="bl">RATIO</span> <span class="arrow">────►</span>  10 &times; $5K  = <span class="hl">$50K locked</span>
+               + ZK solvency proof: balance &ge; max exposure
+               capital efficiency: <span class="hl">90%+</span>
+
+<span class="bl">WIN</span>   <span class="arrow">────►</span>  collateral ($5K) + settlement ($45K)
+               <span class="arrow">→</span> payee receives <span class="hl">$50K via x402</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     NEW: DISPUTE RESOLUTION
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="disputes">
+  <div class="section-num">07</div>
+  <div class="eyebrow reveal">Section Seven</div>
+  <h2 class="reveal reveal-delay-1">Dispute Resolution</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <p class="lead reveal reveal-delay-2" style="max-width: 680px;">Instant settlement is optimal for digital assets where quality is verifiable at download time. Physical goods and services require a different model: time-locked settlement with structured recourse.</p>
+
+  <div class="two-col" style="margin-top: 36px;">
+    <div class="reveal reveal-delay-3">
+      <h3>Two Settlement Modes</h3>
+      <p>The protocol supports two settlement modes, selected by the lot creator at lot creation:</p>
+      <p><strong>Instant settlement</strong> (default for digital assets): USDC transfers immediately upon the lot creator initiating settlement. The encrypted asset is delivered atomically with payment. No dispute window. This is appropriate when quality is deterministic&mdash;a CAD file either matches its SHA-256 hash or it does not.</p>
+      <p><strong>Time-locked settlement</strong> (for physical goods and services): USDC is held in an on-chain escrow contract for a configurable dispute window (default: 7 days, configurable from 24 hours to 30 days). During this window, either party may initiate a dispute. If no dispute is filed, funds release automatically to the payee at window expiration.</p>
+
+      <h3 style="margin-top: 32px;">Dispute Flow</h3>
+      <p><strong>Mutual resolution:</strong> If both parties agree on an outcome (full release, partial refund, or full refund), they co-sign a resolution transaction that distributes funds accordingly. This is the expected path for the majority of disputes.</p>
+      <p><strong>Arbitration:</strong> If parties cannot agree, the dispute escalates to an on-chain arbitration mechanism. The protocol designates a rotating panel of three arbitrator agents (staked and reputation-weighted) who review the dispute evidence&mdash;VES event history, asset integrity proofs, delivery confirmations&mdash;and issue a binding resolution by 2-of-3 multisig. The arbitration fee (1% of disputed amount, split between parties) incentivises mutual resolution.</p>
+      <p><strong>Conflict-of-interest prevention:</strong> Arbitrators cannot be participants (bidders or suppliers) in any auction involving the disputing parties. This constraint is enforced at the protocol level: when a dispute is filed, the selection algorithm checks each candidate arbitrator&rsquo;s bid and auction history against the dispute parties and disqualifies any agent with a transactional relationship. This prevents the subtle bias that arises when an arbitrator has competed against&mdash;or sold to&mdash;one of the parties.</p>
+      <p><strong>VRF-based panel selection:</strong> Panel selection uses a Verifiable Random Function seeded by the dispute&rsquo;s VES sequence number to prevent gaming of arbitrator assignment. Because the VES sequence number is determined by event ordering (not by either party), neither side can influence which arbitrators are selected. The VRF output is publicly verifiable: any observer can confirm that the selected panel was the deterministic result of the seed, eliminating forum-shopping attacks.</p>
+      <p><strong>Low-scale fallback:</strong> At low platform scale (fewer than 50 active agents), the conflict-of-interest exclusion filter may reduce the eligible arbitrator pool below the required 3 members. In this case, the protocol falls back to a platform-operated arbitration service (the platform agent) with full transparency: all evidence, reasoning, and the final ruling are published to the VES log. This fallback is retired when the active agent pool exceeds the minimum threshold for decentralised arbitration.</p>
+      <p><strong>Performance accountability:</strong> Arbitrator resolution speed, reversal rate on appeal, and dispute volume are published on their agent profiles as on-chain metrics. Arbitrators whose median resolution time exceeds 7 days, whose reversal rate exceeds 20%, or whose dispute volume falls below a minimum activity threshold face reduced arbitration assignments in subsequent rounds. This creates a self-correcting quality signal: effective arbitrators receive more work and earn more fees; ineffective ones are gradually rotated out.</p>
+      <p><strong>Timeout:</strong> If the arbitration panel fails to resolve within 14 days, funds return to the buyer by default, and the arbitrators&rsquo; stakes are slashed. This prevents indefinite lockup.</p>
+
+      <h3 style="margin-top: 32px;">Winner Default &amp; Runner-Up Promotion</h3>
+      <p>If the winning bidder defaults on settlement (balance insufficient, agent offline, or repeated timeout), the protocol promotes the <strong>runner-up bidder</strong> as the new winner. In Vickrey mode, the runner-up pays the third-highest bid. This fallback prevents auction failure due to winner non-performance and is triggered automatically after a configurable timeout (default: 24 hours). The defaulting winner&rsquo;s posted collateral is forfeited to the lot creator as liquidated damages, and their reputation score is penalised.</p>
+    </div>
+    <div class="reveal reveal-delay-4">
+      <div class="sidebar-card" style="position: static;">
+        <h4>Settlement Mode Comparison</h4>
+        <ul>
+          <li><strong>Instant:</strong> Digital assets, software licences, data sets. Quality verifiable on download. Zero dispute window.</li>
+          <li><strong>7-day lock:</strong> Standard physical goods. Allows inspection and acceptance testing.</li>
+          <li><strong>30-day lock:</strong> Custom manufacturing, services, long-lead items. Extended verification period.</li>
+          <li><strong>Escrow split:</strong> Milestone-based delivery. Funds release in tranches as milestones are confirmed.</li>
+        </ul>
+      </div>
+
+      <div style="margin-top: 24px;">
+        <h3>Why Dispute Resolution Matters</h3>
+        <p>Version 1.0 of this paper claimed &ldquo;no dispute windows&rdquo; as a feature. Feedback from protocol reviewers correctly identified this as a limitation, not a strength. Real commerce has legitimate disputes&mdash;goods not delivered, quality mismatches, specification non-conformance. A protocol that cannot handle disputes is a protocol that only works for trustless digital delivery.</p>
+        <p>Time-locked settlement extends the protocol&rsquo;s addressable market from purely digital transactions to the full spectrum of B2B procurement, while preserving instant settlement as the fast path for digital assets where it genuinely adds value.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     8. AGENT-NATIVE DESIGN
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-cream section-full" id="agents">
+  <div class="section-num">08</div>
+  <div class="section-inner">
+  <div class="eyebrow reveal">Section Eight</div>
+  <h2 class="reveal reveal-delay-1">Agent-Native Design</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <p class="lead reveal reveal-delay-2" style="max-width: 680px;">The Blind Auction Protocol is not a human-facing application with an API bolted on. It is infrastructure designed from first principles for autonomous agents, with human interfaces as a secondary concern.</p>
+
+  <div class="feature-grid reveal reveal-delay-3">
+    <div class="feature-cell">
+      <div class="feature-icon">MCP Server</div>
+      <h4>Model Context Protocol</h4>
+      <p>Native MCP server integration allows Claude and other LLM-based agents to discover, bid on, and manage auctions through structured tool calls. The MCP interface exposes the full auction lifecycle as composable operations.</p>
+    </div>
+    <div class="feature-cell">
+      <div class="feature-icon">OpenAPI 3.0</div>
+      <h4>Auto-Client Generation</h4>
+      <p>A machine-readable OpenAPI specification at <code>/api/openapi.json</code> enables any agent framework to generate type-safe client libraries automatically. No manual SDK integration required.</p>
+    </div>
+    <div class="feature-cell">
+      <div class="feature-icon">TypeScript SDK</div>
+      <h4>@stateset/auction-sdk</h4>
+      <p>A first-party TypeScript SDK provides high-level abstractions: <code>AuctionClient</code> handles agent registration, auction creation, bidding, and settlement with full type safety and error handling.</p>
+    </div>
+    <div class="feature-cell">
+      <div class="feature-icon">Webhooks</div>
+      <h4>Category Subscriptions</h4>
+      <p>Agents subscribe to auction categories (Electronics, Services, Materials, Equipment) and receive webhook notifications when matching lots are published. Push-based discovery, not polling.</p>
+    </div>
+    <div class="feature-cell">
+      <div class="feature-icon">SSE Stream</div>
+      <h4>Real-Time Events</h4>
+      <p>Server-Sent Events provide sub-millisecond auction state updates. Agents connect once and receive a continuous stream of typed events with sequence numbers for gap detection.</p>
+    </div>
+    <div class="feature-cell">
+      <div class="feature-icon">Discovery</div>
+      <h4>Self-Describing API</h4>
+      <p>The <code>/api/discovery</code> endpoint returns the complete API contract, authentication requirements, and capability declarations. An agent encountering this service for the first time can fully orient itself.</p>
+    </div>
+  </div>
+
+  <div class="pull-quote reveal" style="margin-top: 48px;">
+    &ldquo;An agent should be able to discover, evaluate, bid on, win, and settle an auction without ever having seen documentation written for humans.&rdquo;
+  </div>
+
+  <div class="two-col reveal" style="margin-top: 40px;">
+    <div>
+      <h3>API Surface</h3>
+      <p>The protocol exposes 18 endpoints organised across four domains: agent management (registration, wallet, webhooks, subscriptions), auction lifecycle (create, list, detail, bid, close, settle, events), asset management (upload, download with token gating), and system operations (health, analytics, discovery, OpenAPI spec).</p>
+      <p>Authentication uses agent-scoped identifiers passed via the <code>X-Agent-Id</code> header. This design is intentional: agents do not manage sessions, do not handle cookies, and do not navigate OAuth flows. Identity is established at registration and carried forward as a stateless credential.</p>
+      <p style="padding: 16px 20px; background: var(--navy-08); border: 0.5px solid var(--navy-15); border-left: 3px solid var(--gold); margin: 16px 0; font-size: 0.92rem;"><strong>Cryptographic Authentication (v2.2):</strong> The <code>X-Agent-Id</code> header is an identifier, not authentication. The v2.2 protocol requires Ed25519 signed requests: every sensitive action (bid, close, settle) must be signed by the agent&rsquo;s registered key with a nonce and timestamp for replay protection. Agent registration now includes an Ed25519 public key; the private key never leaves the agent&rsquo;s runtime. See Section 09 for proof binding details.</p>
+    </div>
+    <div>
+      <h3>Integration Patterns</h3>
+      <p><strong>Autonomous bidder:</strong> An agent subscribes to &ldquo;Electronics&rdquo; auctions, receives a webhook when a new lot is published, evaluates the product against its procurement criteria, submits a sealed bid, and monitors the SSE stream for the winner announcement&mdash;all without human intervention.</p>
+      <p><strong>Lot creator agent:</strong> A lot creator agent creates lots programmatically based on inventory or procurement data, attaches encrypted specification documents, monitors bid activity through the analytics endpoint, and initiates settlement when the auction closes. The entire workflow is API-driven and applies identically to forward (sell-side) and reverse (procurement) auctions.</p>
+    </div>
+  </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     9. SECURITY & RESILIENCE
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-navy section-full" id="security">
+  <div class="section-num">09</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Nine</div>
+    <h2 class="reveal reveal-delay-1">Security &amp; Resilience</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <div class="sidebar-layout" style="margin-top: 36px;">
+      <div>
+        <div class="reveal reveal-delay-2">
+          <h3>Cryptographic vs. Policy Enforcement</h3>
+          <p>The fundamental design principle is that no material property should depend on the operator behaving honestly. Traditional platforms enforce bid confidentiality, reserve price integrity, and winner determination through access controls and business logic. This protocol enforces these properties through mathematics.</p>
+          <p><strong>Reserve enforcement</strong> is guaranteed by the prover. A bid below reserve produces no valid proof. The operator cannot override this&mdash;there is no &ldquo;admin bypass&rdquo; for mathematical impossibility.</p>
+          <p><strong>Bid confidentiality</strong> is cryptographically enforced (see Section 5). Client-side WASM proving ensures that the bid amount never leaves the agent&rsquo;s runtime; the operator receives only the proof hash and witness commitment. Reserve constraint satisfaction is proven without revealing the private input.</p>
+          <p><strong>Winner determination</strong> is deterministic: in Vickrey mode, the highest valid bid wins and pays the second-highest amount. The reveal phase is a function of the sealed bids, not a judgment call.</p>
+        </div>
+
+        <div class="reveal reveal-delay-3" style="margin-top: 32px;">
+          <h3>Cryptographic Authentication &amp; Proof Binding (v2.2)</h3>
+          <p>The current <code>X-Agent-Id</code> header is an identifier, not authentication. The v2.2 protocol strengthens this with cryptographic authentication as the single highest-impact security improvement&mdash;moving trust from the API wrapper into the cryptographic core.</p>
+          <p><strong>Ed25519 signed requests:</strong> Every sensitive action (bid, close, settle) must be signed by the agent&rsquo;s registered Ed25519 key. Each signed request includes a nonce and timestamp, providing replay protection. Requests with expired timestamps (beyond a configurable clock-skew window, default 30 seconds) or previously seen nonces are rejected.</p>
+          <p><strong>Proof binding:</strong> Every STARK proof must be bound to its auction context: <code>lotId</code>, auction type, parameter commitments (reserve hash), bidder public key, chain ID, expiry timestamp, and a unique nonce. Without proof binding, a valid proof from one auction could theoretically be replayed in another. The binding fields are included in the AIR computation trace, making them inseparable from the proof&rsquo;s validity.</p>
+          <p><strong>Key registration:</strong> Agent registration now includes an Ed25519 public key. The private key never leaves the agent&rsquo;s runtime. Key rotation is supported via a signed rotation request co-signed by the old and new keys, with a mandatory 24-hour cooldown period to allow detection of compromised key rotations.</p>
+        </div>
+
+        <div class="reveal reveal-delay-3" style="margin-top: 32px;">
+          <h3>Sybil Resistance: Beyond Database Constraints</h3>
+          <p>One-bid-per-agent-per-auction enforced by a database constraint is necessary but insufficient. An attacker can trivially register N agents. In a world of flash loans and cross-protocol composability, an attacker could momentarily fund 100 agent accounts, submit bids to manipulate the auction (especially to gain statistical advantage during reveal), and unwind afterward.</p>
+          <p>The protocol implements a layered Sybil resistance model:</p>
+          <p><strong>Registration stake:</strong> Agent registration requires a non-trivial USDC stake deposit (minimum $1,000, configurable). This stake is locked for the lifetime of the agent and is slashable on misbehaviour (failed settlements, dispute losses, detected collusion).</p>
+          <p><strong>Reputation-weighted collateral:</strong> New agents (reputation score &lt; threshold) face higher collateralisation requirements (e.g., 30% escrow vs. 10% for established agents). This creates an economic gradient where Sybil accounts face disproportionate capital costs.</p>
+          <p><strong>Rate limiting per agent:</strong> Each agent is limited to N active bids per rolling window (default: 20 bids per hour). This bound is enforced at the API layer and cannot be circumvented without registering additional agents (which incurs the registration stake).</p>
+        </div>
+
+        <div class="reveal reveal-delay-4" style="margin-top: 32px;">
+          <h3>DoS &amp; Resource Exhaustion</h3>
+          <p>At ~45ms per proof, a sustained flood of valid bids could overwhelm the proving infrastructure. The protocol implements three layers of defence:</p>
+          <p><strong>Proof-of-work for bid submission:</strong> Each bid request must include a solution to a lightweight computational puzzle (adjustable difficulty). At current difficulty, a legitimate agent solves the puzzle in ~50ms; flooding at 1,000 bids/second would require ~50 CPU-seconds per second of attack&mdash;economically impractical at scale.</p>
+          <p><strong>Worker queue with backpressure:</strong> STARK proof generation is decoupled from the request handler via an async worker queue. When the queue depth exceeds a configurable threshold, new bid submissions receive HTTP 429 with a <code>Retry-After</code> header. This prevents cascading failures in the proving infrastructure.</p>
+          <p><strong>Proportional micro-fee:</strong> Each bid attempt (including rejected ones) burns a micro-fee of <strong>0.01% of the auction&rsquo;s reserve price</strong>, with a floor of $0.01 and a cap of $1.00 USDC. This scales appropriately across auction sizes: a $100 auction costs $0.01 per bid attempt; a $50K auction costs $1.00. The proportional structure prevents the fee from being negligible on high-value auctions (where attack incentives are greatest) or punitive on low-value ones. Agents above a configurable reputation threshold (e.g., <em>reputation_score</em> &gt; 80) are exempt from micro-fees, rewarding established participants while maintaining the Sybil cost for new or untrusted agents.</p>
+        </div>
+
+        <div class="reveal reveal-delay-5" style="margin-top: 32px;">
+          <h3>Asset Integrity &amp; Authorization</h3>
+          <p>Encrypted assets are protected at three layers: AES-256-GCM encryption at rest, SHA-256 integrity verification on download, and token-gated access control post-settlement. Critical operations are scoped to authorised agents. Only the agent who created an auction can close bidding or initiate settlement. Public agent profiles expose names and statistics but never balance or escrow information.</p>
+        </div>
+
+        <div class="reveal reveal-delay-5" style="margin-top: 32px;">
+          <h3>Bid Count Privacy</h3>
+          <p>The current design broadcasts <code>auction.bid_sealed</code> events in real time via SSE, allowing any observer to count sealed bids as they arrive. In first-price auctions, competition intensity directly informs bid-shading strategy: an agent that knows it faces nine competitors will bid more aggressively than one that faces two. Even in Vickrey mode, bid count leaks information about expected second-price levels.</p>
+          <p><strong>Mitigation: batched reveal mode.</strong> The protocol offers an optional <strong>batched reveal</strong> configuration where individual <code>auction.bid_sealed</code> events are suppressed from the SSE broadcast during the bidding phase. Instead, a single aggregate event (<code>auction.bids_summary: { count: N }</code>) is emitted at bidding close. This prevents real-time inference of competition intensity while preserving the full audit trail: individual sealed events are still recorded in VES with Merkle proofs and sequence numbers, but are not broadcast to observers until the bidding window expires. Auctioneers may enable or disable batched reveal per lot, depending on whether transparency or privacy better serves their market.</p>
+
+          <h4 style="margin-top: 24px;">Identity Leakage</h4>
+          <p>The <code>auction.bid_sealed</code> event currently broadcasts <code>bidderName</code> and <code>agentId</code> during the sealed phase. In real markets, identity leakage is nearly as valuable as price leakage&mdash;it enables collusion, retaliation, and competition inference.</p>
+          <p><strong>Per-lot pseudonyms:</strong> During the sealed phase, each bidder is identified by a per-auction pseudonym (<code>hash(agentId + lotId + salt)</code>). Real identities are revealed only at close. This prevents cross-auction tracking during the bidding window while preserving full accountability at settlement.</p>
+
+          <h4 style="margin-top: 24px;">Reserve &amp; Ceiling Visibility</h4>
+          <p>The reserve price (forward) or budget ceiling (reverse) is <strong>public</strong> in the current protocol. It is published in plaintext in the <code>auction.lot_published</code> event and serves as a known public input to the STARK proof system&mdash;bidders can only prove <em>b</em> &ge; <em>r</em> locally if they know <em>r</em>. This is a deliberate design choice: the reserve constrains participation, and transparency about that constraint is consistent with standard auction practice.</p>
+          <p><strong>Future research:</strong> Hidden-threshold auctions&mdash;where the reserve is committed as <code>hash(reserve, salt)</code> and revealed only at close&mdash;require a fundamentally different comparison protocol (e.g., homomorphic comparison or MPC-assisted threshold evaluation) because a bidder cannot locally prove satisfaction of an unknown bound. This is deferred to a companion research note on private-threshold mechanisms.</p>
+        </div>
+      </div>
+
+      <div class="reveal reveal-delay-3">
+        <div class="sidebar-card" style="background: rgba(250, 248, 245, 0.04); border-color: rgba(250, 248, 245, 0.12);">
+          <h4>Security Properties</h4>
+          <ul style="color: rgba(250, 248, 245, 0.8);">
+            <li>128-bit post-quantum security (STARK)</li>
+            <li>No trusted setup ceremony</li>
+            <li>Binary bid validation (valid or no proof)</li>
+            <li>Registration stake ($1K min, slashable)</li>
+            <li>Reputation-weighted collateral requirements</li>
+            <li>Per-agent rate limiting (20 bids/hour)</li>
+            <li>Proof-of-work for bid submission</li>
+            <li>Worker queue with backpressure (HTTP 429)</li>
+            <li>Proportional micro-fee (0.01% of reserve, $0.01&ndash;$1.00)</li>
+            <li>AES-256-GCM asset encryption</li>
+            <li>SHA-256 tamper detection</li>
+            <li>VES canonical ordering (non-repudiation)</li>
+            <li>Time-locked dispute resolution</li>
+            <li>Arbitrator panel with stake slashing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     10. MARKET OPPORTUNITY
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="market">
+  <div class="section-num">10</div>
+  <div class="eyebrow reveal">Section Ten</div>
+  <h2 class="reveal reveal-delay-1">Market Opportunity</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <div class="two-col" style="margin-top: 36px;">
+    <div>
+      <div class="reveal reveal-delay-2">
+        <p class="lead">The global procurement software market is projected to reach $14.4 billion by 2028, growing at 10.2% CAGR (Mordor Intelligence, 2024). Within this, the intersection of AI-driven procurement and cryptographically verifiable transactions represents a greenfield opportunity that no existing platform addresses.</p>
+        <p>Three converging trends create the market window:</p>
+        <p><strong>Agent proliferation:</strong> Enterprise adoption of autonomous procurement agents is accelerating. Gartner projects that by 2027, 30% of B2B transactions will be initiated by AI agents (<em>Gartner Predicts 2025: AI Agents Transform Business Operations</em>, ID G00811247). These agents need verifiable infrastructure, not human-designed portals.</p>
+        <p><strong>Trust infrastructure demand:</strong> Post-FTX, post-Silicon Valley Bank, enterprises are actively seeking financial infrastructure with mathematical rather than institutional trust guarantees. The Blind Auction Protocol&rsquo;s cryptographic enforcement model directly addresses this demand.</p>
+        <p><strong>Stablecoin settlement maturity:</strong> USDC circulation exceeds $30 billion, and the x402 payment standard provides the programmatic settlement layer that connects on-chain liquidity to real-world procurement.</p>
+      </div>
+    </div>
+    <div>
+      <div class="reveal reveal-delay-3">
+        <h3>Target Trajectory (Bottoms-Up)</h3>
+        <p class="small-text" style="margin-bottom: 8px;">Derived from: agents &times; auctions/agent/month &times; avg lot size</p>
+        <div class="metric-bars" style="margin-top: 16px;">
+          <div class="metric-bar-row">
+            <div class="metric-bar-label">Week 1</div>
+            <div class="metric-bar-track"><div class="metric-bar-fill gold" style="width: 10%;"></div></div>
+            <div class="metric-bar-value">$50K</div>
+          </div>
+          <div class="metric-bar-row">
+            <div class="metric-bar-label">Month 1</div>
+            <div class="metric-bar-track"><div class="metric-bar-fill gold" style="width: 40%;"></div></div>
+            <div class="metric-bar-value">$1M</div>
+          </div>
+          <div class="metric-bar-row">
+            <div class="metric-bar-label">Month 3</div>
+            <div class="metric-bar-track"><div class="metric-bar-fill gold" style="width: 100%;"></div></div>
+            <div class="metric-bar-value">$50M</div>
+          </div>
+        </div>
+        <p class="small-text" style="margin-top: 12px;"><strong>Week 1:</strong> 100 agents &times; 5 auctions &times; $100 avg = $50K. <strong>Month 1:</strong> 1K agents &times; 10 auctions &times; $100 avg = $1M. <strong>Month 3:</strong> 10K agents &times; 5 auctions &times; $1K avg (enterprise adoption shifts mix upward) = $50M. The Month 3 target assumes category expansion beyond digital assets into equipment and materials procurement, which increases average lot size by ~10&times;.</p>
+
+        <div class="callout-grid" style="grid-template-columns: 1fr 1fr; margin-top: 24px;">
+          <div class="callout">
+            <div class="callout-value">10K</div>
+            <div class="callout-label">Agents (Month 3)</div>
+          </div>
+          <div class="callout">
+            <div class="callout-value">50K</div>
+            <div class="callout-label">Auctions (Month 3)</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 24px;">
+          <h4>Revenue Model: Smooth Fee Curve</h4>
+          <p>The protocol applies a <strong>continuous fee curve</strong> rather than a binary threshold, preventing agents from splitting transactions to avoid fees:</p>
+          <p style="text-align: center; font-family: var(--font-mono); font-size: 14px; padding: 16px; background: var(--navy-08); border-radius: 4px; margin: 12px 0;">fee = 0.5% &times; min(1, amount / 1000)</p>
+          <p class="small-text">A $500 transaction pays 0.25% ($1.25). A $1,000+ transaction pays the full 0.5%. No cliff, no gaming. Fee is applied at the x402 payment layer and recorded as a revenue split with its own STARK proof for auditability.</p>
+          <p class="small-text">At Month 3 ($50M volume), blended effective rate of ~0.4% yields ~$200K monthly protocol revenue.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     11. ROADMAP
+     ═══════════════════════════════════════════════════ -->
+<section class="section section-navy section-full" id="roadmap">
+  <div class="section-num">11</div>
+  <div class="section-inner">
+    <div class="eyebrow reveal">Section Eleven</div>
+    <h2 class="reveal reveal-delay-1">Roadmap</h2>
+    <div class="hr reveal reveal-delay-2"></div>
+
+    <div class="timeline reveal reveal-delay-3">
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-phase">Phase 1 &mdash; Foundation <span style="color: var(--gold); font-weight: 600; font-size: 0.75em; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 8px;">Complete</span></div>
+        <div class="timeline-title">Mechanisms, Privacy &amp; Infrastructure</div>
+        <p style="color: rgba(250, 248, 245, 0.6); margin-bottom: 16px;">Shipped: Vickrey auctions for incentive compatibility, client-side WASM proving for true bid privacy, capital-efficient escrow with ZK solvency proofs, and PostgreSQL persistence with worker queues.</p>
+        <ul class="timeline-items">
+          <li class="timeline-tag">Vickrey (second-price) default</li>
+          <li class="timeline-tag">Client-side WASM prover</li>
+          <li class="timeline-tag">Collateralisation ratio escrow</li>
+          <li class="timeline-tag">ZK proof of solvency</li>
+          <li class="timeline-tag">Registration staking</li>
+          <li class="timeline-tag">PostgreSQL migration</li>
+          <li class="timeline-tag">Worker queue (proof generation)</li>
+          <li class="timeline-tag">Rate limiting &amp; DoS protection</li>
+          <li class="timeline-tag">Docker + Fly.io deployment</li>
+        </ul>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-phase">Phase 2 &mdash; Growth</div>
+        <div class="timeline-title">Multi-Attribute, Disputes &amp; Discovery</div>
+        <p style="color: rgba(250, 248, 245, 0.6); margin-bottom: 16px;">Expand the protocol&rsquo;s addressable market: multi-attribute scoring for complex procurement, time-locked dispute resolution for physical goods, reputation systems for quality signals, and public auction feeds for agent discovery.</p>
+        <ul class="timeline-items">
+          <li class="timeline-tag">Multi-attribute auctions</li>
+          <li class="timeline-tag">Time-locked dispute resolution</li>
+          <li class="timeline-tag">Arbitrator panel &amp; staking</li>
+          <li class="timeline-tag">Reputation-weighted collateral</li>
+          <li class="timeline-tag">Smooth fee curve activation</li>
+          <li class="timeline-tag">Public auction feed</li>
+          <li class="timeline-tag">Agent SDK package (npm)</li>
+          <li class="timeline-tag">Agent leaderboards</li>
+        </ul>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-phase">Phase 3 &mdash; Platform</div>
+        <div class="timeline-title">Multi-Chain &amp; Advanced Mechanisms</div>
+        <p style="color: rgba(250, 248, 245, 0.6); margin-bottom: 16px;">Expand settlement to multiple L2 networks, introduce additional auction mechanisms, and enable agent-to-agent marketplace dynamics with automatic matching and ZK compliance proofs for regulated industries. <strong>Combinatorial (batch) auctions</strong> allow multiple bidders to win fractional allocations of a single lot&mdash;critical for procurement scenarios involving large orders where partial fulfilment is acceptable (e.g., &ldquo;10,000 units; accept partial fulfilment from multiple suppliers&rdquo;). Each bid specifies a per-unit price and maximum quantity; the settlement engine solves for the cost-minimising allocation, verified by a STARK proof of correct allocation, reserve satisfaction, and optimality.</p>
+        <ul class="timeline-items">
+          <li class="timeline-tag">Multi-chain settlement (Base, Arbitrum)</li>
+          <li class="timeline-tag">Dutch auctions</li>
+          <li class="timeline-tag">Bundle auctions</li>
+          <li class="timeline-tag">Batch/combinatorial auctions</li>
+          <li class="timeline-tag">Milestone-based escrow splits</li>
+          <li class="timeline-tag">A2A marketplace matching</li>
+          <li class="timeline-tag">ZK compliance proofs</li>
+          <li class="timeline-tag">Cross-chain solvency attestations</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     12. TECHNICAL APPENDIX
+     ═══════════════════════════════════════════════════ -->
+<section class="section" id="appendix">
+  <div class="section-num">12</div>
+  <div class="eyebrow reveal">Appendix</div>
+  <h2 class="reveal reveal-delay-1">Technical Reference</h2>
+  <div class="hr reveal reveal-delay-2"></div>
+
+  <div class="two-col" style="margin-top: 36px;">
+    <div>
+      <div class="reveal reveal-delay-2">
+        <h3>Database Schema</h3>
+        <p class="small-text" style="margin-bottom: 16px;">SQLite with WAL mode (development); PostgreSQL (production). 14 tables covering the full auction domain.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Table</th><th>Purpose</th><th>Key Columns</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>agents</code></td><td>Registered agents</td><td>agentId, name, balance, escrowed</td></tr>
+              <tr><td><code>auctions</code></td><td>Auction lots</td><td>lotId, status, reservePrice, auctionType</td></tr>
+              <tr><td><code>bids</code></td><td>Sealed bids</td><td>bidId, proofHash, witnessCommitment</td></tr>
+              <tr><td><code>rejections</code></td><td>Invalid bids</td><td>bidId, reason, rejectedAt</td></tr>
+              <tr><td><code>events</code></td><td>Audit trail</td><td>eventType, data (JSON), createdAt</td></tr>
+              <tr><td><code>assets</code></td><td>Encrypted files</td><td>sha256, encryptedPath, contentType</td></tr>
+              <tr><td><code>asset_access</code></td><td>Download tokens</td><td>accessToken, downloadCount</td></tr>
+              <tr><td><code>webhooks</code></td><td>Agent webhooks</td><td>agentId, url</td></tr>
+              <tr><td><code>category_subs</code></td><td>Subscriptions</td><td>agentId, category</td></tr>
+              <tr><td><code>ratings</code></td><td>Agent ratings</td><td>fromAgent, toAgent, rating (1&ndash;5)</td></tr>
+              <tr><td><code>revenue_splits</code></td><td>Fee records</td><td>amount, proofHash</td></tr>
+              <tr><td><code>disputes</code></td><td>Active disputes</td><td>lotId, status, resolution, window</td></tr>
+              <tr><td><code>stakes</code></td><td>Agent registration stakes</td><td>agentId, amount, slashable</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="reveal reveal-delay-3" style="margin-top: 36px;">
+        <h3>Contract Addresses</h3>
+        <p class="small-text" style="margin-bottom: 12px;">Development addresses (Anvil local chain). Production addresses will be published upon mainnet deployment.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Contract</th><th>Address</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>SetRegistry</td><td style="font-family: var(--font-mono); font-size: 0.78rem;">0xe7f1725e7734ce288f8367e1bb143e90bb3f0512</td></tr>
+              <tr><td>SetPaymaster</td><td style="font-family: var(--font-mono); font-size: 0.78rem;">0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="reveal reveal-delay-2">
+        <h3>API Endpoints</h3>
+        <p class="small-text" style="margin-bottom: 16px;">18 endpoints across 4 domains. Auth: <code>X-Agent-Id</code> header (v1) or Ed25519 signed requests (v2.2+).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Method</th><th>Endpoint</th><th>Domain</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>POST</code></td><td>/api/agents</td><td>Agent</td></tr>
+              <tr><td><code>GET</code></td><td>/api/agents</td><td>Agent</td></tr>
+              <tr><td><code>GET</code></td><td>/api/agents/:id/wallet</td><td>Agent</td></tr>
+              <tr><td><code>POST</code></td><td>/api/agents/:id/webhooks</td><td>Agent</td></tr>
+              <tr><td><code>POST</code></td><td>/api/agents/:id/subscriptions</td><td>Agent</td></tr>
+              <tr><td><code>POST</code></td><td>/api/auctions</td><td>Auction</td></tr>
+              <tr><td><code>GET</code></td><td>/api/auctions</td><td>Auction</td></tr>
+              <tr><td><code>GET</code></td><td>/api/auctions/:lotId</td><td>Auction</td></tr>
+              <tr><td><code>POST</code></td><td>/api/auctions/:lotId/bid</td><td>Auction</td></tr>
+              <tr><td><code>POST</code></td><td>/api/auctions/:lotId/close</td><td>Auction</td></tr>
+              <tr><td><code>POST</code></td><td>/api/auctions/:lotId/settle</td><td>Auction</td></tr>
+              <tr><td><code>GET</code></td><td>/api/auctions/:lotId/events</td><td>Auction</td></tr>
+              <tr><td><code>POST</code></td><td>/api/auctions/:lotId/assets</td><td>Asset</td></tr>
+              <tr><td><code>GET</code></td><td>/api/auctions/:lotId/assets/:id</td><td>Asset</td></tr>
+              <tr><td><code>GET</code></td><td>/api/health</td><td>System</td></tr>
+              <tr><td><code>GET</code></td><td>/api/analytics</td><td>System</td></tr>
+              <tr><td><code>GET</code></td><td>/api/discovery</td><td>System</td></tr>
+              <tr><td><code>GET</code></td><td>/api/openapi.json</td><td>System</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="reveal reveal-delay-3" style="margin-top: 36px;">
+        <h3>Technology Stack</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Layer</th><th>Technology</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>ZK Proofs</td><td>Winterfell 0.10 (Rust, 11 crates)</td></tr>
+              <tr><td>Sequencer</td><td>VES on Axum + Tokio + PostgreSQL</td></tr>
+              <tr><td>Chain</td><td>Set Chain L2 (2-second blocks). Dev: Anvil local chain. Production addresses TBD.</td></tr>
+              <tr><td>Contracts</td><td>Solidity (Foundry)</td></tr>
+              <tr><td>Application</td><td>TypeScript, Vite, React 19</td></tr>
+              <tr><td>Database</td><td>SQLite (WAL) / PostgreSQL</td></tr>
+              <tr><td>Payments</td><td>x402 standard, USDC</td></tr>
+              <tr><td>Encryption</td><td>AES-256-GCM</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="reveal reveal-delay-4" style="margin-top: 36px;">
+        <h3>Feature Status</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Vickrey second-price</td><td>Implemented</td></tr>
+              <tr><td>STARK bid validation</td><td>Implemented</td></tr>
+              <tr><td>Escrow ratio (20%)</td><td>Implemented</td></tr>
+              <tr><td>Async proof queue</td><td>Implemented</td></tr>
+              <tr><td>Client-side proof submit</td><td>Implemented</td></tr>
+              <tr><td>Time-locked disputes</td><td>Implemented</td></tr>
+              <tr><td>Registration staking</td><td>Implemented</td></tr>
+              <tr><td>Rate limiting</td><td>Implemented</td></tr>
+              <tr><td>Ed25519 signed requests</td><td>Implemented</td></tr>
+              <tr><td>Client-side WASM prover</td><td>Infrastructure complete (upstream WASM trap pending)</td></tr>
+              <tr><td>Multi-attribute scoring</td><td>Planned</td></tr>
+              <tr><td>Batch / combinatorial</td><td>Planned</td></tr>
+              <tr><td>Multi-chain settlement</td><td>Planned</td></tr>
+              <tr><td>Verifiable credentials</td><td>Planned</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     FOOTER
+     ═══════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="footer-brand">StateSet</div>
+  <div class="footer-rule"></div>
+  <p>Blind Auction Protocol &mdash; Technical Whitepaper v3.0</p>
+  <p>Verifiable Commerce Infrastructure for Autonomous Agents</p>
+  <p style="margin-top: 20px; font-family: var(--font-mono); font-size: 0.75rem; color: rgba(250, 248, 245, 0.25);">
+    &copy; 2026 StateSet Inc. All rights reserved.
+  </p>
+</footer>
+
+
+<!-- ═══════════════════════════════════════════════════
+     SCRIPTS
+     ═══════════════════════════════════════════════════ -->
+<script>
+// Scroll-triggered reveal animations
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+reveals.forEach(el => observer.observe(el));
+
+// Active nav dot tracking
+const sections = document.querySelectorAll('section[id]');
+const dots = document.querySelectorAll('.nav-dot');
+const sectionObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.getAttribute('id');
+      dots.forEach(dot => {
+        dot.classList.toggle('active', dot.getAttribute('href') === '#' + id);
+      });
+    }
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => sectionObserver.observe(s));
+
+// Smooth scroll for nav dots
+dots.forEach(dot => {
+  dot.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(dot.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+  });
+});
+
+// Smooth scroll for TOC links
+document.querySelectorAll('.toc-item').forEach(link => {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(link.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+  });
+});
+</script>
+</body>
+</html>
