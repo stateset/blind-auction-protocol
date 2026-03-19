@@ -1,5 +1,7 @@
 /* @ts-self-types="./ves_stark_wasm.d.ts" */
 
+//#region exports
+
 /**
  * @param {string} policy_id
  * @param {any} policy_params
@@ -32,6 +34,7 @@ export function computePolicyHash(policy_id, policy_params) {
  * @returns {any}
  */
 export function createAgentAuthorizationParams(max_total, intent_hash) {
+    _assertBigInt(max_total);
     const ptr0 = passStringToWasm0(intent_hash, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.createAgentAuthorizationParams(max_total, ptr0, len0);
@@ -46,6 +49,7 @@ export function createAgentAuthorizationParams(max_total, intent_hash) {
  * @returns {any}
  */
 export function createAmlThresholdParams(threshold) {
+    _assertBigInt(threshold);
     const ret = wasm.createAmlThresholdParams(threshold);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -58,6 +62,7 @@ export function createAmlThresholdParams(threshold) {
  * @returns {any}
  */
 export function createOrderTotalCapParams(cap) {
+    _assertBigInt(cap);
     const ret = wasm.createOrderTotalCapParams(cap);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -71,6 +76,7 @@ export function createOrderTotalCapParams(cap) {
  * @returns {any}
  */
 export function createPayloadAmountBinding(public_inputs, amount) {
+    _assertBigInt(amount);
     const ret = wasm.createPayloadAmountBinding(public_inputs, amount);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -86,13 +92,19 @@ export function createPayloadAmountBinding(public_inputs, amount) {
  * @returns {any}
  */
 export function prove(amount, public_inputs, policy_type, policy_limit) {
+    _assertBigInt(amount);
     const ptr0 = passStringToWasm0(policy_type, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
+    _assertBigInt(policy_limit);
     const ret = wasm.prove(amount, public_inputs, ptr0, len0, policy_limit);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+}
+
+export function start() {
+    wasm.start();
 }
 
 /**
@@ -129,6 +141,10 @@ export function verifyWithAmountBinding(proof_bytes, public_inputs, amount_bindi
     return takeFromExternrefTable0(ret[0]);
 }
 
+//#endregion
+
+//#region wasm imports
+
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -138,19 +154,25 @@ function __wbg_get_imports() {
         }, arguments); },
         __wbg___wbindgen_is_bigint_e2141d4f045b7eda: function(arg0) {
             const ret = typeof(arg0) === 'bigint';
+            _assertBoolean(ret);
             return ret;
         },
         __wbg___wbindgen_is_null_0b605fc6b167c56f: function(arg0) {
             const ret = arg0 === null;
+            _assertBoolean(ret);
             return ret;
         },
         __wbg___wbindgen_is_undefined_52709e72fb9f179c: function(arg0) {
             const ret = arg0 === undefined;
+            _assertBoolean(ret);
             return ret;
         },
         __wbg___wbindgen_number_get_34bb9d9dcfa21373: function(arg0, arg1) {
             const obj = arg1;
             const ret = typeof(obj) === 'number' ? obj : undefined;
+            if (!isLikeNone(ret)) {
+                _assertNum(ret);
+            }
             getDataViewMemory0().setFloat64(arg0 + 8 * 1, isLikeNone(ret) ? 0 : ret, true);
             getDataViewMemory0().setInt32(arg0 + 4 * 0, !isLikeNone(ret), true);
         },
@@ -165,11 +187,14 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_6ddd609b62940d55: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_error_ea7b02027e3414ef: function() { return logError(function (arg0, arg1) {
+            console.error(getStringFromWasm0(arg0, arg1));
+        }, arguments); },
         __wbg_get_3ef1eba1850ade27: function() { return handleError(function (arg0, arg1) {
             const ret = Reflect.get(arg0, arg1);
             return ret;
         }, arguments); },
-        __wbg_instanceof_Object_be1962063fcc0c9f: function(arg0) {
+        __wbg_instanceof_Object_be1962063fcc0c9f: function() { return logError(function (arg0) {
             let result;
             try {
                 result = arg0 instanceof Object;
@@ -177,47 +202,54 @@ function __wbg_get_imports() {
                 result = false;
             }
             const ret = result;
+            _assertBoolean(ret);
             return ret;
-        },
-        __wbg_new_a70fbab9066b301f: function() {
+        }, arguments); },
+        __wbg_new_a70fbab9066b301f: function() { return logError(function () {
             const ret = new Array();
             return ret;
-        },
-        __wbg_new_ab79df5bd7c26067: function() {
+        }, arguments); },
+        __wbg_new_ab79df5bd7c26067: function() { return logError(function () {
             const ret = new Object();
             return ret;
-        },
-        __wbg_new_from_slice_22da9388ac046e50: function(arg0, arg1) {
+        }, arguments); },
+        __wbg_new_from_slice_22da9388ac046e50: function() { return logError(function (arg0, arg1) {
             const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
             return ret;
-        },
-        __wbg_push_e87b0e732085a946: function(arg0, arg1) {
-            const ret = arg0.push(arg1);
+        }, arguments); },
+        __wbg_now_16f0c993d5dd6c27: function() { return logError(function () {
+            const ret = Date.now();
             return ret;
-        },
+        }, arguments); },
+        __wbg_push_e87b0e732085a946: function() { return logError(function (arg0, arg1) {
+            const ret = arg0.push(arg1);
+            _assertNum(ret);
+            return ret;
+        }, arguments); },
         __wbg_set_7eaa4f96924fd6b3: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = Reflect.set(arg0, arg1, arg2);
+            _assertBoolean(ret);
             return ret;
         }, arguments); },
         __wbg_toString_68d455d069f7169a: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.toString(arg1);
             return ret;
         }, arguments); },
-        __wbindgen_cast_0000000000000001: function(arg0) {
+        __wbindgen_cast_0000000000000001: function() { return logError(function (arg0) {
             // Cast intrinsic for `F64 -> Externref`.
             const ret = arg0;
             return ret;
-        },
-        __wbindgen_cast_0000000000000002: function(arg0, arg1) {
+        }, arguments); },
+        __wbindgen_cast_0000000000000002: function() { return logError(function (arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;
-        },
-        __wbindgen_cast_0000000000000003: function(arg0) {
+        }, arguments); },
+        __wbindgen_cast_0000000000000003: function() { return logError(function (arg0) {
             // Cast intrinsic for `U64 -> Externref`.
             const ret = BigInt.asUintN(64, arg0);
             return ret;
-        },
+        }, arguments); },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             const offset = table.grow(4);
@@ -234,10 +266,28 @@ function __wbg_get_imports() {
     };
 }
 
+
+//#endregion
+
+//#region intrinsics
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
     wasm.__wbindgen_externrefs.set(idx, obj);
     return idx;
+}
+
+function _assertBigInt(n) {
+    if (typeof(n) !== 'bigint') throw new Error(`expected a bigint argument, found ${typeof(n)}`);
+}
+
+function _assertBoolean(n) {
+    if (typeof(n) !== 'boolean') {
+        throw new Error(`expected a boolean argument, found ${typeof(n)}`);
+    }
+}
+
+function _assertNum(n) {
+    if (typeof(n) !== 'number') throw new Error(`expected a number argument, found ${typeof(n)}`);
 }
 
 function getArrayU8FromWasm0(ptr, len) {
@@ -279,6 +329,22 @@ function isLikeNone(x) {
     return x === undefined || x === null;
 }
 
+function logError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        let error = (function () {
+            try {
+                return e instanceof Error ? `${e.message}\n\nStack:\n${e.stack}` : e.toString();
+            } catch(_) {
+                return "<failed to stringify thrown value>";
+            }
+        }());
+        console.error("wasm-bindgen: imported JS function that was not marked as `catch` threw an error:", error);
+        throw e;
+    }
+}
+
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
@@ -287,6 +353,7 @@ function passArray8ToWasm0(arg, malloc) {
 }
 
 function passStringToWasm0(arg, malloc, realloc) {
+    if (typeof(arg) !== 'string') throw new Error(`expected a string argument, found ${typeof(arg)}`);
     if (realloc === undefined) {
         const buf = cachedTextEncoder.encode(arg);
         const ptr = malloc(buf.length, 1) >>> 0;
@@ -314,7 +381,7 @@ function passStringToWasm0(arg, malloc, realloc) {
         ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
         const view = getUint8ArrayMemory0().subarray(ptr + offset, ptr + len);
         const ret = cachedTextEncoder.encodeInto(arg, view);
-
+        if (ret.read !== arg.length) throw new Error('failed to pass whole string');
         offset += ret.written;
         ptr = realloc(ptr, len, offset, 1) >>> 0;
     }
@@ -358,6 +425,10 @@ if (!('encodeInto' in cachedTextEncoder)) {
 
 let WASM_VECTOR_LEN = 0;
 
+
+//#endregion
+
+//#region wasm loading
 let wasmModule, wasm;
 function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
@@ -450,3 +521,5 @@ async function __wbg_init(module_or_path) {
 }
 
 export { initSync, __wbg_init as default };
+//#endregion
+export { wasm as __wasm }

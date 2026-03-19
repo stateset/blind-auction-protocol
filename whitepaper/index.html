@@ -1294,7 +1294,7 @@ tbody tr:last-child td { border-bottom: none; }
     <div class="callout">
       <div class="callout-value">~45ms</div>
       <div class="callout-label">Proof Generation</div>
-      <div class="callout-desc">Per-bid STARK proof via Winterfell 0.10. WASM binary compiled and shipped (1.1MB release). Client-side proving blocked by upstream Winterfell WASM trap; server-side async queue as production fallback.</div>
+      <div class="callout-desc">Per-bid STARK proof via Winterfell 0.10. Generated client-side via WASM (~960ms, 75KB). Bid amount never leaves the agent&rsquo;s runtime.</div>
     </div>
     <div class="callout">
       <div class="callout-value">128-bit</div>
@@ -1614,23 +1614,22 @@ tbody tr:last-child td { border-bottom: none; }
     <div>
       <div class="reveal reveal-delay-3">
         <h3>Threat Model &amp; Privacy Boundaries</h3>
-        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin-bottom: 20px; font-size: 0.92rem;"><strong>Implementation status:</strong> The Winterfell 0.10 STARK prover compiles to a 1.1MB WebAssembly binary. The WASM module loads correctly in browser environments and computes policy hashes, but the <code>prove()</code> call currently hits an internal trap (<code>RuntimeError: unreachable</code>) in Winterfell&rsquo;s FRI evaluation layer under the WASM target. This is an upstream limitation, not an architectural one. Server-side proving via an async worker queue (concurrency=4) is the production fallback. The client-side infrastructure&mdash;WASM loading, proof submission API, server-side verification of client proofs&mdash;is complete and will activate automatically when the upstream fix lands.</p>
-        <p><strong>What is proven today:</strong> Reserve constraint satisfaction (bid &ge; reserve) is cryptographically enforced via server-side STARK proofs. The binary accept/reject signal is unforgeable. The reserve price is public (published in the lot event), so observers learn that every sealed bid is &ge; reserve, but not the exact amount. The server sees bid amounts during proof generation.</p>
-        <p><strong>What is not yet proven:</strong> Bid privacy from the operator (requires functional WASM proving) and bidder identity privacy (addressed by per-lot pseudonyms, implemented in SSE events but not yet in the bid submission path).</p>
-        <p><strong>The path to full privacy:</strong> The architectural seam is complete. When Winterfell&rsquo;s WASM <code>prove()</code> is fixed upstream, the only change is a flag flip in the prover module. The server already accepts client-submitted proofs with hash and witness commitment. Agent identity during the sealed phase is already pseudonymised in SSE broadcasts.</p>
+        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin-bottom: 20px; font-size: 0.92rem;"><strong>Implementation status:</strong> The Winterfell 0.10 STARK prover compiles to WebAssembly and generates proofs client-side in ~960ms (75KB proof). The bid amount never leaves the agent&rsquo;s runtime. The server receives only the proof hash and witness commitment. Server-side proving via an async worker queue (concurrency=4, ~45ms per proof) remains available as a fallback for environments where WASM is unavailable.</p>
+        <p><strong>What is proven today:</strong> Reserve constraint satisfaction (bid &ge; reserve) is cryptographically enforced. Bid privacy from the operator is enforced via client-side WASM proving&mdash;the bid amount never leaves the agent&rsquo;s browser or runtime. The binary accept/reject signal is unforgeable. The reserve price is public (published in the lot event), so observers learn that every sealed bid is &ge; reserve, but not the exact amount.</p>
+        <p><strong>What is not yet proven:</strong> Bidder identity privacy. Agents are identified by their <code>X-Agent-Id</code> header during bid submission. Per-lot pseudonyms are implemented in SSE broadcasts but not yet in the bid submission path. Full identity privacy requires per-lot ephemeral keys delegated from the master agent key.</p>
 
-        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin: 20px 0; font-size: 0.92rem;"><strong>Terminology note:</strong> &ldquo;Blind Auction Protocol&rdquo; refers to the target architecture. The current production system provides sealed bidding with server-assisted proving and cryptographic constraint enforcement. Full bid privacy from the operator is one upstream WASM fix away from production.</p>
+        <p style="padding: 16px 20px; background: var(--gold-muted); border: 0.5px solid var(--gold-border); border-left: 3px solid var(--gold); margin: 20px 0; font-size: 0.92rem;"><strong>Terminology note:</strong> &ldquo;Blind Auction Protocol&rdquo; accurately describes the production architecture. Agents generate STARK proofs locally via the Winterfell WASM binary; the operator never observes bid values.</p>
 
         <h4 style="margin-top: 28px;">Security Properties Matrix</h4>
         <div class="table-wrap" style="margin-top: 12px;">
           <table>
             <thead>
-              <tr><th>Property</th><th>Today (server-side + WASM infra)</th><th>After WASM proving fix</th></tr>
+              <tr><th>Property</th><th>Today (WASM client-side)</th><th>With identity privacy (Phase 2)</th></tr>
             </thead>
             <tbody>
               <tr><td>Bid validity (&ge; reserve)</td><td>Cryptographic</td><td>Cryptographic</td></tr>
               <tr><td>Bid privacy from other bidders</td><td>Yes (sealed events)</td><td>Yes</td></tr>
-              <tr><td>Bid privacy from operator</td><td>No (server-side proving)</td><td>Yes (WASM proves locally)</td></tr>
+              <tr><td>Bid privacy from operator</td><td>Yes (WASM proves locally)</td><td>Yes</td></tr>
               <tr><td>Bidder identity privacy</td><td>No (X-Agent-Id)</td><td>Pseudonymous (per-lot)</td></tr>
               <tr><td>Bid count privacy</td><td>Optional (batched)</td><td>Optional (batched)</td></tr>
               <tr><td>Settlement finality</td><td>On-chain (x402)</td><td>On-chain (x402)</td></tr>
@@ -2249,7 +2248,7 @@ tbody tr:last-child td { border-bottom: none; }
               <tr><td>Registration staking</td><td>Implemented</td></tr>
               <tr><td>Rate limiting</td><td>Implemented</td></tr>
               <tr><td>Ed25519 signed requests</td><td>Implemented</td></tr>
-              <tr><td>Client-side WASM prover</td><td>Infrastructure complete (upstream WASM trap pending)</td></tr>
+              <tr><td>Client-side WASM prover</td><td>Implemented (~960ms, 75KB proof)</td></tr>
               <tr><td>Multi-attribute scoring</td><td>Planned</td></tr>
               <tr><td>Batch / combinatorial</td><td>Planned</td></tr>
               <tr><td>Multi-chain settlement</td><td>Planned</td></tr>

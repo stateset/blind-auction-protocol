@@ -13,6 +13,8 @@ export function createPayloadAmountBinding(public_inputs: any, amount: bigint): 
 
 export function prove(amount: bigint, public_inputs: any, policy_type: string, policy_limit: bigint): any;
 
+export function start(): void;
+
 export function verifyHex(proof_bytes: Uint8Array, public_inputs: any, witness_commitment_hex: string): any;
 
 export function verifyWithAmountBinding(proof_bytes: Uint8Array, public_inputs: any, amount_binding: any): any;
@@ -21,6 +23,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly start: () => void;
     readonly prove: (a: bigint, b: any, c: number, d: number, e: bigint) => [number, number, number];
     readonly verifyHex: (a: number, b: number, c: any, d: number, e: number) => [number, number, number];
     readonly verifyWithAmountBinding: (a: number, b: number, c: any, d: any) => [number, number, number];
